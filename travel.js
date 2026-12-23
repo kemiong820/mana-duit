@@ -50,7 +50,7 @@ function render(){
   h+='<section class="card"><h2>Where the trip money went</h2>'+(cl.length?cl.map(([k,v])=>'<div class="crow"><span class="hd"><span class="nm">'+esc(TCN[k]||k)+'<span class="pc">'+Math.round(v/(c.total||1)*100)+'%</span></span><span>'+RM(v)+'</span></span><span class="tr"><span style="width:'+(v/top*100).toFixed(1)+'%"></span></span></div>').join(''):'<p class="empty">No expenses yet.</p>')+'</section>';
   // rate
   if(t.cur!=='MYR'){const exact=t.exp.filter(e=>e.myr!=null).length;
-    h+='<section class="card span2"><h2>Exchange rate</h2><p style="margin:0 0 4px"><b>1 '+esc(t.cur)+' = RM '+(t.rate?+t.rate.toPrecision(5):'not set')+'</b>'+(t.rateOn?' <span class="muted small">set '+day(t.rateOn)+'</span>':'')+'</p><p class="small muted" style="margin:0 0 12px">Each expense keeps the rate from the day you added it. When your card statement shows the real RM amount, open the expense and type it in, and that exact amount is used'+(exact?' ('+exact+' so far)':'')+'. At the end of the trip you can apply one final rate to everything else.</p><div class="tools"><button class="btn" data-t="liverate">Get today\'s rate</button><button class="btn" data-t="typerate">Type a rate</button><button class="btn" data-t="applyrate">Apply this rate to all expenses</button></div></section>'}
+    h+='<section class="card span2"><h2>Exchange rate</h2><p style="margin:0 0 4px"><b>1 '+esc(t.cur)+' = RM '+(t.rate?+t.rate.toPrecision(5):'not set')+'</b>'+(t.rateOn?' <span class="muted small">set '+day(t.rateOn)+'</span>':'')+'</p><p class="small muted" style="margin:0 0 12px">Each expense keeps the rate from the day you added it. When your card statement shows the real RM amount, open the expense and type it in, and that exact amount is used'+(exact?' ('+exact+' so far)':'')+'. At the end of the trip you can apply one final rate to everything else.</p><div class="tools"><button class="btn" data-t="liverate">Get today\'s rate</button><button class="btn" data-t="typerate">Type a rate</button><button class="btn" data-t="applyrate">Apply this rate to all expenses</button><button class="btn primary" data-t="match">Fill exact RM from my statements</button></div></section>'}
   // expenses
   const ex=t.exp.slice().sort((a,b)=>b.date.localeCompare(a.date));
   h+='<section class="card span2"><h2>Expenses ('+ex.length+')</h2>'+(ex.length?ex.map(e=>{const sp=e.split&&e.split.length?e.split:null;
@@ -105,6 +105,28 @@ function summary(t){const c=calc(t);let s=t.name+' (all in RM)\nTrip total: '+RM
   if(t.cur!=='MYR')s+='\n\nRate: 1 '+t.cur+' = RM '+(+t.rate.toPrecision(5))+', or the exact card amount where known.';
   return s}
 
+/* Pair trip expenses with charges in the uploaded statements, to pick up the exact RM amount. */
+let pairs=[];
+function findPairs(t){
+  const used=new Set();for(const z of trips())for(const e of z.exp)if(e.txId)used.add(e.txId);
+  const words=d=>new Set(d.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=4)),cand=[];
+  for(const e of t.exp){if(e.cur==='MYR'||e.myr!=null||e.by!=='me'||!e.rate)continue;
+    const est=e.amt*e.rate,d0=new Date(e.date+'T00:00:00').getTime(),ew=words(e.desc);
+    for(const x of A.S.tx){if(x.dir!=='out'||used.has(x.id))continue;
+      const dd=(new Date(x.date+'T00:00:00').getTime()-d0)/864e5;if(dd<-1||dd>5)continue;
+      const diff=Math.abs(x.amt-est)/est;if(diff>0.08)continue;
+      let sc=diff+Math.abs(dd)*0.01;for(const w of words(x.desc))if(ew.has(w)){sc-=0.05;break}
+      cand.push({e,x,sc})}}
+  cand.sort((a,b)=>a.sc-b.sc);const out=[],se=new Set(),sx=new Set();
+  for(const c of cand){if(se.has(c.e.id)||sx.has(c.x.id))continue;se.add(c.e.id);sx.add(c.x.id);out.push(c)}
+  return out;
+}
+function matchSheet(){const t=trip();pairs=findPairs(t);
+  if(!pairs.length)return A.toast(A.S.sample?'Upload your card statement in My spending first.':'No matching charges found in your statements yet.');
+  A.open(A.hd('Exact RM from your statements')+'<p class="muted" style="margin:0">These charges in your statements look like your trip expenses. Untick any that are wrong.</p>'+
+  pairs.map((c,i)=>'<label class="check" style="align-items:flex-start;border-bottom:1px solid var(--line);padding:8px 0"><input type="checkbox" id="mk'+i+'" checked style="margin-top:3px"><span><b>'+esc(c.e.desc)+'</b> · '+esc(fx(c.e.amt,c.e.cur))+'<br><span class="small muted">'+esc(c.x.desc)+' · '+day(c.x.date)+' · '+esc(c.x.src)+'</span><br>'+RM(c.e.amt*c.e.rate)+' estimated → <b>'+RM(c.x.amt)+' exact</b></span></label>').join('')+
+  '<button class="btn primary" data-t="applymatch">Use these exact amounts</button>');
+}
 async function fetchRate(cur){
   if(cur==='MYR')return 1;
   for(const u of['https://open.er-api.com/v6/latest/'+cur,'https://api.frankfurter.app/latest?from='+cur+'&to=MYR']){
@@ -182,6 +204,8 @@ document.addEventListener('click',e=>{
   else if(a==='liverate'){if(needTrip())return;b.textContent='Getting rate…';fetchRate(t.cur).then(v=>{t.rate=v;t.rateOn=A.today;done();A.toast('1 '+t.cur+' = RM '+(+v.toPrecision(5)))},()=>{render();A.toast('Could not get the rate. Check your internet or type it in.')})}
   else if(a==='typerate'){if(needTrip())return;A.open(A.hd('Exchange rate')+'<label class="field">1 '+esc(t.cur)+' = RM<input id="rRate" inputmode="decimal" value="'+esc(t.rate||'')+'"></label><p class="small muted" style="margin:0">Use the rate your card or money changer really gave you.</p><button class="btn primary" data-t="saverate">Save rate</button>')}
   else if(a==='saverate'){const v=num($('#rRate').value);if(!v)return A.toast('Type a rate first.');t.rate=v;t.rateOn=A.today;A.close();done()}
+  else if(a==='match'){if(!needTrip())matchSheet()}
+  else if(a==='applymatch'){let n=0;pairs.forEach((c,i)=>{if($('#mk'+i).checked){c.e.myr=c.x.amt;c.e.txId=c.x.id;n++}});A.close();done();A.toast(n+' expenses now use the exact RM from your statement')}
   else if(a==='applyrate'){if(needTrip())return;if(!t.rate)return A.toast('Set the rate first.');let n=0;for(const z of t.exp)if(z.cur===t.cur&&z.myr==null){z.rate=t.rate;n++}done();A.toast(n+' expenses now use 1 '+t.cur+' = RM '+(+t.rate.toPrecision(5)))}
 });
 document.addEventListener('change',e=>{const t=e.target;
@@ -190,6 +214,6 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.id==='xCur'){const cur=t.value,tr=trip();if(cur==='MYR')$('#xRate').value=1;else if(cur===tr.cur)$('#xRate').value=tr.rate||'';else{$('#xRate').value='';fetchRate(cur).then(v=>{if($('#xRate')&&$('#xCur').value===cur){$('#xRate').value=+v.toPrecision(5);prev()}},()=>{})}prev()}
 });
 document.addEventListener('input',e=>{if(/^x(Amt|Rate|Myr)$/.test(e.target.id))prev()});
-window.MDT={render,amounts,calc};
+window.MDT={render,amounts,calc,findPairs};
 if(!$('#tabTravel').hidden)render();
 })();
