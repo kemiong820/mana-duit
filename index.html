@@ -229,6 +229,7 @@ div.crow{padding:8px 0}.crow .tr,.crow .tr span{display:block}
 <div class="wrap" style="padding-bottom:110px">
   <div class="foot">
     <button class="btn" data-act="budget">Set monthly budget</button>
+    <button class="btn" data-act="newcat">My categories</button>
     <button class="btn" data-act="copy">Copy all as CSV</button>
     <button class="btn" data-act="clear" id="clearBtn">Clear spending data</button><button class="btn" data-act="pw" id="pwBtn">Set password</button>
     <button class="btn" data-act="linkFile" id="linkBtn" hidden>Choose history file</button><button class="btn" data-act="backup">Download backup</button><button class="btn" data-act="restore">Load backup</button><input type="file" id="histFile" accept=".json,application/json" hidden><p class="small" id="fileStatus"></p><p class="small muted">This app works offline. Statements and receipts are read on this device. Only the exchange-rate lookup uses the internet, and it sends just the currency code. Backups are not password protected, so keep them somewhere safe.</p>
@@ -411,6 +412,7 @@ const RULES=[
 ['health',/guardian|watsons?|caring|farmasi|pharmacy|klinik|clinic|hospital|dental|pergigian|medical|alpro|optical|optometr|specialist/],
 ['transport',/\bgrab|petronas|petron|\bshell\b|caltex|\bbhp\b|setel|toll|\btol\b|\bplus\b|rfid|parking|parkir|\bpark\b|\blrt\b|\bmrt\b|rapid|\bktm\b|maxim|indrive|\bjpj\b|car wash|tyre|lebuhraya|smart ?tag|paydirect|\bets\b|\bbus\b|easybook|socar|gocar|petrol|myeg/],
 ['bills',/\btnb\b|tenaga|air selangor|syabas|indah water|\biwk\b|unifi|telekom|maxis|celcom|\bdigi\b|u ?mobile|yes 4g|time dotcom|astro|hotlink|postpaid|prepaid|jompay|cukai|dbkl|mbpj|majlis|sewa|\brent(al)?\b|maintenance|sarawak energy|\bbil\b|\bbill/],
+['sports',/\bsports?\b|\bgym\b|fitness|badminton|futsal|pickleball|golf|swim|yoga|pilates|decathlon|climb|hobby|hobbies|craft|guitar|piano/],
 ['fun',/\bgsc\b|\btgv\b|cinema|karaoke|\bsteam|playstation|nintendo|xbox|agoda|booking\.com|airbnb|air ?asia|malaysia airlines|\bmas\b|batik air|firefly|klook|trip\.com|traveloka|hotel|resort|genting|lagoon|\bgym\b|fitness|theme park|\bzoo\b|bowling|ticket|concert/],
 ['shopping',/shopee|lazada|tiktok|taobao|zalora|uniqlo|h&m|mr\.? ?d\.?i\.?y|ikea|daiso|sephora|padini|nike|adidas|decathlon|harvey norman|senheng|popular|kaison|eco ?shop|shein|temu|parkson|isetan|sogo|cotton on|zara|muji|miniso|brands outlet|book|toys|\bpet\b/],
 ['fees',/insuran|takaful|prudential|\baia\b|great eastern|allianz|etiqa|zurich|finance charge|late (payment )?charge|interest|faedah|annual fee|yuran|service tax|\bsst\b|\bfee\b|\bcaj\b|ptptn|\basb\b|loan|pinjaman/],
@@ -438,8 +440,9 @@ return{parseLines,parseTable,parseCsv,categorise,merchant,guessSource,takeDate};
 (()=>{'use strict';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CATS=[['food','Food & drinks'],['groceries','Groceries'],['transport','Transport & fuel'],['shopping','Shopping'],['bills','Bills & utilities'],['subs','Subscriptions'],['health','Health'],['fun','Fun & travel'],['fees','Insurance & fees'],['transfer','Transfers to people'],['other','Other'],['moved','Top-ups & repayments'],['in','Money in']];
-const CN=Object.fromEntries(CATS),EXCL={moved:1,in:1};
+const BASE=[['food','Food & drinks'],['groceries','Groceries'],['transport','Transport & fuel'],['shopping','Shopping'],['bills','Bills & utilities'],['subs','Subscriptions'],['health','Health'],['fun','Fun & travel'],['sports','Sports & hobbies'],['fees','Insurance & fees'],['transfer','Transfers to people']],TAIL=[['other','Other'],['moved','Top-ups & repayments'],['in','Money in']];
+let CATS=[...BASE,...TAIL],CN=Object.fromEntries(CATS),newCatFor=null;const EXCL={moved:1,in:1};
+function syncCats(){CATS=[...BASE,...(S.cats||[]),...TAIL];CN=Object.fromEntries(CATS)}
 const KEY='manaduit.v1',MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const rm=n=>n.toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
 const RM=n=>'RM '+rm(n);
@@ -495,7 +498,7 @@ const mkey=d=>MD.merchant(d)||d.toLowerCase();
 function group(arr,keyFn){const m=new Map();for(const t of arr){const k=keyFn(t);m.set(k,(m.get(k)||0)+t.amt)}return[...m.entries()].sort((a,b)=>b[1]-a[1])}
 
 function render(){
-  const ms=months();
+  syncCats();const ms=months();
   if(!ms.includes(view.month))view.month=ms[ms.length-1];
   const all=view.mode!=='m',i=ms.indexOf(view.month),rgm=rangeMonths();
   const plabel={m:mLabel(view.month),h:'Last 6 months',y:rgm[0].slice(0,4)+(rgm[0].slice(0,4)===today.slice(0,4)?' so far':''),all:'All months'}[view.mode];
@@ -681,7 +684,7 @@ function addTx(rows,src){
 function editSheet(id){
   const t=S.tx.find(t=>t.id===id);if(!t)return;
   open(hd(esc(t.desc))+'<div class="muted">'+fmtDay(t.date)+' '+t.date.slice(0,4)+' · '+esc(t.src)+' · <b style="color:var(--ink)">'+(t.dir==='in'?'+ ':'')+RM(t.amt)+'</b></div>'+
-  '<div class="field">Category<div class="chips">'+CATS.map(([c,n])=>'<button class="chip" data-setcat="'+c+'" data-id="'+id+'" aria-pressed="'+(t.cat===c)+'">'+esc(n)+'</button>').join('')+'</div></div>'+
+  '<div class="field">Category<div class="chips">'+CATS.map(([c,n])=>'<button class="chip" data-setcat="'+c+'" data-id="'+id+'" aria-pressed="'+(t.cat===c)+'">'+esc(n)+'</button>').join('')+'<button class="chip" data-act="newcat" data-id="'+id+'">＋ New category</button></div></div>'+
   '<label class="check"><input type="checkbox" id="applyAll" checked> Do the same for every “'+esc(MD.merchant(t.desc)||t.desc)+'” and remember it</label>'+
   '<p class="small muted" style="margin:0">Top-ups & repayments and Money in are left out of your spending total.</p>'+
   '<button class="btn" data-del="'+id+'" style="color:var(--warn)">Delete this transaction</button>');
@@ -708,6 +711,14 @@ document.addEventListener('click',e=>{
       await useHandle(h,S.sample);toast('History now saves to '+h.name)}catch(e){}})()}
   else if(a==='backup'){const u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='Mana Duit backup '+today+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
   else if(a==='restore')$('#histFile').click();
+  else if(a==='newcat'){newCatFor=b.dataset.id?+b.dataset.id:null;
+    open(hd('My categories')+'<label class="field">New category name<input id="ncName" maxlength="30" placeholder="e.g. Kids, Pets, Car"></label><button class="btn primary" data-act="saveCat">Add category</button>'+((S.cats||[]).length?'<div class="field">Your own categories (tap to remove)<div class="chips">'+S.cats.map(c=>'<button class="chip" data-act="rmCat" data-x="'+esc(c[0])+'">'+esc(c[1])+' ✕</button>').join('')+'</div></div><p class="small muted" style="margin:0">Removing one moves its transactions to Other.</p>':''))}
+  else if(a==='saveCat'){const n=$('#ncName').value.trim();if(!n)return toast('Type a name first.');
+    if(CATS.some(c=>c[1].toLowerCase()===n.toLowerCase()))return toast('That category already exists.');
+    const id='c'+Date.now().toString(36);S.cats=S.cats||[];S.cats.push([id,n]);syncCats();let m=0;
+    const t=newCatFor&&S.tx.find(x=>x.id===newCatFor);if(t){const k=mkey(t.desc);for(const x of S.tx)if(mkey(x.desc)===k&&x.dir===t.dir){x.cat=id;m++}if(t.dir==='out')S.rules[k]=id}
+    newCatFor=null;save();close();render();toast(m?n+' added, '+m+(m>1?' transactions':' transaction')+' moved to it':n+' added')}
+  else if(a==='rmCat'){const id=b.dataset.x;S.cats=(S.cats||[]).filter(c=>c[0]!==id);for(const x of S.tx)if(x.cat===id)x.cat='other';for(const k in S.rules)if(S.rules[k]===id)delete S.rules[k];syncCats();save();close();render();toast('Category removed')}
   else if(a==='pw'){if(!canLock)return toast('Passwords need the app to be opened from its https link.');
     open(hd(ck?'Password':'Set a password')+(ck?'<p class="muted" style="margin:0">The app is locked with a password. Your data is stored encrypted on this device.</p>':'<p class="muted" style="margin:0">The app will ask for this password every time it opens, and your data is stored encrypted on this device.</p>')+'<label class="field">'+(ck?'New password':'Password')+'<input type="password" id="pw1" autocomplete="new-password"></label><label class="field">Type it again<input type="password" id="pw2" autocomplete="new-password"></label><p class="small" style="margin:0;color:var(--warn);font-weight:600">There is no reset. If you forget the password, the data cannot be opened. Keep a backup.</p><button class="btn primary" data-act="pwSave">'+(ck?'Change password':'Turn on password')+'</button>'+(ck?'<button class="btn" data-act="pwLock">Lock now</button><button class="btn" data-act="pwOff">Remove password</button>':''))}
   else if(a==='pwSave'){const p1=$('#pw1').value,p2=$('#pw2').value;if(p1.length<4)return toast('Use at least 4 characters.');if(p1!==p2)return toast('The two passwords do not match.');
