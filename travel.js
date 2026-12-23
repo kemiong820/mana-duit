@@ -7,7 +7,7 @@ const TCN=Object.fromEntries(TC);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const num=v=>parseFloat(String(v).replace(/[^\d.]/g,''))||0;
 const r2=n=>Math.round(n*100)/100;
-let ed=null;
+let ed=null,openOwes=false;
 
 function E(date,desc,amt,cat,split,by){return{id:uid(),date,desc,amt,cur:'JPY',rate:0.0295,myr:null,by:by||'me',split:split||null,cat}}
 function sampleTrip(){return{id:'sample',sample:true,name:'Sample: Tokyo with friends',cur:'JPY',rate:0.0295,rateOn:'',
@@ -49,10 +49,11 @@ function render(){
   if(t.sample)h+='<div class="card banner"><p><b>This is a sample trip.</b> <span class="muted">Start your own trip and the sample disappears.</span></p><button class="btn primary" data-t="newtrip">Start a trip</button></div>';
   h+='<div class="grid">';
   // who owes
-  h+='<section class="card"><h2>Who owes what</h2>'+(t.people.length?t.people.map(p=>{const b=c.bal[p.id];
+  const nOwe=t.people.filter(p=>Math.abs(c.bal[p.id])>=0.005).length;
+  h+='<details class="card fold" id="owesBox"'+(openOwes?' open':'')+'><summary><span><h2>Who owes what</h2><span class="small muted">'+t.people.length+(t.people.length===1?' friend':' friends')+' · '+(nOwe?nOwe+' not settled':'all settled')+'</span></span></summary>'+(t.people.length?t.people.map(p=>{const b=c.bal[p.id];
     const pill=Math.abs(b)<0.005?'<span class="pill ok">Settled</span>':b>0?'<span class="pill">Owes '+RM(b)+'</span>':'<span class="pill rev">Paid extra '+RM(-b)+'</span>';
     return'<div class="orow"><div class="who"><div class="nm">'+esc(p.name)+'</div><div class="small muted">Share '+RM(c.owes[p.id])+(c.paid[p.id]?' · paid for the group '+RM(c.paid[p.id]):'')+' · paid back '+RM(c.back[p.id])+'</div></div><div class="rt">'+pill+'<button class="btn" data-t="pay" data-x="'+esc(p.id)+'">Record payment</button></div></div>'}).join(''):'<p class="empty">Add your friends in Settings.</p>')+
-    '<button class="btn" data-t="copysum" style="width:100%;margin-top:12px">Copy summary to send to friends</button></section>';
+    '<button class="btn" data-t="copysum" style="width:100%;margin-top:12px">Copy summary to send to friends</button></details>';
   // categories
   const cm=new Map();for(const e of t.exp)cm.set(e.cat||'other',(cm.get(e.cat||'other')||0)+val(e));
   const cl=[...cm.entries()].sort((a,b)=>b[1]-a[1]),top=cl.length?cl[0][1]:1;
@@ -235,6 +236,7 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.id==='xCur'){const cur=t.value,tr=trip();if(cur==='MYR')$('#xRate').value=1;else if(cur===tr.cur)$('#xRate').value=tr.rate||'';else{$('#xRate').value='';fetchRate(cur).then(v=>{if($('#xRate')&&$('#xCur').value===cur){$('#xRate').value=+v.toPrecision(5);prev()}},()=>{})}prev()}
 });
 document.addEventListener('input',e=>{if(/^x(Amt|Rate|Myr|s_.*)$/.test(e.target.id))prev()});
+document.addEventListener('toggle',e=>{if(e.target.id==='owesBox')openOwes=e.target.open},true);
 window.MDT={render,amounts,calc,findPairs};
 if(!$('#tabTravel').hidden)render();
 })();

@@ -206,7 +206,13 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
 .pill{border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-weight:700;font-size:13px;white-space:nowrap;background:var(--bg)}
 .pill.ok{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .pill.rev{border-color:var(--warn);color:var(--warn)}
-div.crow{padding:8px 0}.crow .tr,.crow .tr span{display:block}
+div.crow{padding:8px 0}
+.fold>summary{display:flex;justify-content:space-between;align-items:center;gap:10px;list-style:none;padding:0;min-height:44px;cursor:pointer}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary h2{margin:0 0 2px}
+.fold>summary::after{content:"Open";border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:700;font-size:13px;background:var(--bg)}
+.fold[open]>summary::after{content:"Close"}
+.fold[open]>summary{margin-bottom:6px}.crow .tr,.crow .tr span{display:block}
 #tabTravel .banner{margin-bottom:14px}
 .foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;align-items:center}
 .foot p{flex:1 1 100%;margin:6px 0 0}
