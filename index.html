@@ -238,6 +238,7 @@ div.crow{padding:8px 0}
 <div class="wrap" style="padding-bottom:110px">
   <div class="foot">
     <button class="btn" data-act="budget">Set monthly budget</button>
+    <button class="btn" data-act="srcs">Remove a statement</button>
     <button class="btn" data-act="rec">Monthly payments</button>
     <button class="btn" data-act="newcat">My categories</button>
     <button class="btn" data-act="copy">Copy all as CSV</button>
@@ -678,21 +679,41 @@ function loadScript(u){return new Promise((res,rej)=>{const s=document.createEle
 let pdfReady,xlsReady;
 async function pdfLines(file,password){
   pdfReady=pdfReady||loadScript('lib/pdf.min.js');await pdfReady;pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
-    const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),password:password||undefined}).promise,lines=[];
+    const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),password:password||undefined}).promise,lines=[],rows=[];
   for(let p=1;p<=pdf.numPages;p++){
-    const tc=await(await pdf.getPage(p)).getTextContent();
-    const it=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({x:i.transform[4],y:i.transform[5],s:i.str})).sort((a,b)=>b.y-a.y||a.x-b.x);
-    let cur=[],cy=null;const flush=()=>{if(cur.length)lines.push(cur.sort((a,b)=>a.x-b.x).map(i=>i.s).join(' '))};
+    const page=await pdf.getPage(p),vp=page.getViewport({scale:1}),tc=await page.getTextContent();
+    // viewport coordinates, so rotated (landscape) pages read correctly
+    const it=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>{const m=pdfjsLib.Util.transform(vp.transform,i.transform);return{x:m[4],y:m[5],s:i.str}}).sort((a,b)=>a.y-b.y||a.x-b.x);
+    let cur=[],cy=null;const flush=()=>{if(cur.length){cur.sort((a,b)=>a.x-b.x);rows.push(cur);lines.push(cur.map(i=>i.s).join(' '))}};
     for(const i of it){if(cy!==null&&Math.abs(i.y-cy)>3){flush();cur=[];cy=null}if(cy===null)cy=i.y;cur.push(i)}
     flush();
   }
-  return lines;
+  return{lines,rows};
+}
+/* Statements laid out as a table with wrapped cells (TnG eWallet): read by column position. */
+function pdfTable(rows){
+  const role=t=>/date|tarikh/i.test(t)?'date':/status/i.test(t)?'status':/type|jenis/i.test(t)?'type':/reference|rujukan/i.test(t)?'ref':/desc|butiran|keterangan|particular/i.test(t)?'desc':/detail/i.test(t)?'details':/balance|baki/i.test(t)?'bal':/amount|amaun|jumlah/i.test(t)?'amt':null;
+  let cols=null,cur=null;const out=[];
+  for(const r of rows){
+    if(!cols){const c=[];let pend=null;
+      for(const i of r){const k=role(i.s);if(k){if(!c.some(z=>z.k===k))c.push({k,x:pend!==null?pend:i.x});pend=null}else pend=/^(transaction|wallet|transaksi)$/i.test(i.s.trim())?i.x:null}
+      if(c.some(z=>z.k==='date')&&c.some(z=>z.k==='amt')&&c.some(z=>z.k==='desc'||z.k==='details'))cols=c.sort((a,b)=>a.x-b.x);
+      continue}
+    const cells={};for(const i of r){let k=null;for(const c of cols)if(i.x>=c.x-6)k=c.k;if(k)cells[k]=(cells[k]?cells[k]+' ':'')+i.s.trim()}
+    if(cells.date&&MD.takeDate(cells.date.trim())&&cells.amt){cur=cells;out.push(cur)}
+    else if(cur&&!cells.date&&!cells.amt){for(const k in cells)cur[k]=(cur[k]?cur[k]+' ':'')+cells[k]}
+    else cur=null;
+  }
+  if(!out.length)return[];
+  return[['Date','Transaction Type','Description','Amount','Balance'],...out.filter(c=>!c.status||!/fail|cancel|gagal|pending/i.test(c.status)).map(c=>{let ty=c.type||'';if(/_/.test(ty))ty=ty.replace(/\s+/g,'').replace(/_/g,' ').replace(/receivefrom/i,'receive from');
+    return[c.date.trim(),ty,c.desc||c.details||'',c.amt,c.bal||'']})];
 }
 async function readFile(p,password){
   p.busy=true;p.err=p.locked=null;pendHtml();
   try{
     const name=p.file.name.toLowerCase();let rows,text='';
-    if(name.endsWith('.pdf')||p.file.type==='application/pdf'){const lines=await pdfLines(p.file,password);text=lines.join('\n');rows=MD.parseLines(lines,{today});
+    if(name.endsWith('.pdf')||p.file.type==='application/pdf'){const pd=await pdfLines(p.file,password),lines=pd.lines;text=lines.join('\n');rows=MD.parseLines(lines,{today});
+      const tb=pdfTable(pd.rows);if(tb.length){const tr=MD.parseTable(tb,{today});if(tr.length&&tr.length>=rows.length*0.5)rows=tr}
       if(!rows.length)p.err=text.trim().length<40?'This PDF is a scan or photo, so there is no text to read. Try the CSV or Excel export from the app, or paste the text below.':'Could not find transaction lines in this PDF. Its layout is one this app has not learned yet.';}
     else if(/\.xlsx?$/.test(name)){
       xlsReady=xlsReady||loadScript('lib/xlsx.full.min.js');await xlsReady;const wb=XLSX.read(await p.file.arrayBuffer(),{type:'array',cellDates:true});rows=[];
@@ -763,6 +784,11 @@ document.addEventListener('click',e=>{
       await useHandle(h,S.sample);toast('History now saves to '+h.name)}catch(e){}})()}
   else if(a==='backup'){const u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='Mana Duit backup '+today+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
   else if(a==='restore')$('#histFile').click();
+  else if(a==='srcs'){const m=new Map();for(const x of S.tx)m.set(x.src,(m.get(x.src)||0)+1);
+    open(hd('Remove a statement')+'<p class="muted" style="margin:0">Removes every transaction from that source, for example after a statement was read wrongly. You can upload it again afterwards.</p>'+(S.sample||!m.size?'<p class="empty">Nothing uploaded yet.</p>':[...m.entries()].map(([n,c])=>'<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto"><span class="nm">'+esc(n)+'<span class="ct small muted">'+c+' transactions</span></span><button class="btn" data-act="rmSrc" data-x="'+esc(n)+'" style="color:var(--warn)">Remove</button></div>').join('')))}
+  else if(a==='rmSrc'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again';return}const n=b.dataset.x,c=S.tx.filter(x=>x.src===n).length;S.tx=S.tx.filter(x=>x.src!==n);
+    const live=new Set(S.tx.map(x=>mkey(x.desc)));for(const k in S.rules)if(!live.has(k))delete S.rules[k];
+    if(!S.tx.length){S.sample=true;S.tx=sample()}save();close();view.month=null;view.src='';render();toast(c+' transactions removed')}
   else if(a==='rec')recSheet();
   else if(a==='saveRec'){const name=$('#rcName').value.trim(),amt=parseFloat($('#rcAmt').value.replace(/[^\d.]/g,'')),day=Math.min(31,Math.max(1,parseInt($('#rcDay').value)||1)),from=$('#rcFrom').value;
     if(!name||!amt)return toast('Fill in the name and the amount.');if(!/^\d{4}-\d{2}$/.test(from))return toast('Choose the starting month.');
