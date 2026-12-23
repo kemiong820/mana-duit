@@ -235,6 +235,7 @@ div.crow{padding:8px 0}
 <div class="wrap" style="padding-bottom:110px">
   <div class="foot">
     <button class="btn" data-act="budget">Set monthly budget</button>
+    <button class="btn" data-act="rec">Monthly payments</button>
     <button class="btn" data-act="newcat">My categories</button>
     <button class="btn" data-act="copy">Copy all as CSV</button>
     <button class="btn" data-act="clear" id="clearBtn">Clear spending data</button><button class="btn" data-act="pw" id="pwBtn">Set password</button>
@@ -571,6 +572,7 @@ function insights(sp,byCat,total,all,ms,i){
   if(!all&&i>0){const prev=new Map(group(S.tx.filter(t=>t.date.startsWith(ms[i-1])&&counted(t)),t=>t.cat));let best=null;
     for(const[c,v]of byCat){const d=v-(prev.get(c)||0);if(d>20&&(!best||d>best[1]))best=[c,d]}
     if(best)out.push('<b>'+esc(CN[best[0]])+'</b> is up '+RM(best[1])+' compared with '+MN[+ms[i-1].slice(5)-1]+'.')}
+  if((S.rec||[]).length)out.push('Your fixed monthly payments come to <b>'+RM(S.rec.reduce((a,r)=>a+r.amt,0))+'</b> a month.');
   const oth=byCat.find(c=>c[0]==='other');
   if(oth&&oth[1]/total>.2)out.push(Math.round(oth[1]/total*100)+'% of spending is still in <b>Other</b>. Tap those transactions to give them a category and the app remembers the shop next time.');
   $('#insList').innerHTML=out.length?out.map(s=>'<li>'+s+'</li>').join(''):'<li class="muted">Add a statement to see what stands out.</li>';
@@ -709,7 +711,7 @@ document.addEventListener('click',e=>{
   else if(b.dataset.setcat){const t=S.tx.find(t=>t.id===+b.dataset.id),c=b.dataset.setcat,k=MD.merchant(t.desc);let n=1;
     if($('#applyAll').checked&&k){n=0;for(const x of S.tx)if(MD.merchant(x.desc)===k&&x.dir===t.dir){x.cat=c;n++}if(t.dir==='out')S.rules[k]=c}else t.cat=c;
     save();close();render();toast(n>1?n+' transactions moved to '+CN[c]:'Moved to '+CN[c])}
-  else if(b.dataset.del){S.tx=S.tx.filter(t=>t.id!==+b.dataset.del);save();close();render();toast('Transaction deleted')}
+  else if(b.dataset.del){const dx=S.tx.find(t=>t.id===+b.dataset.del);if(dx&&dx.rec){S.recSkip=S.recSkip||{};S.recSkip[dx.rec]=1}S.tx=S.tx.filter(t=>t.id!==+b.dataset.del);save();close();render();toast('Transaction deleted')}
   else if(b.dataset.unlock){const i=+b.dataset.unlock;readFile(pending[i],$('#pw'+i).value)}
   else if(a==='linkFile'){(async()=>{try{
       if(pendH&&!fh){if(await pendH.requestPermission({mode:'readwrite'})==='granted')await useHandle(pendH,true);return}
@@ -717,6 +719,12 @@ document.addEventListener('click',e=>{
       await useHandle(h,S.sample);toast('History now saves to '+h.name)}catch(e){}})()}
   else if(a==='backup'){const u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='Mana Duit backup '+today+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
   else if(a==='restore')$('#histFile').click();
+  else if(a==='rec')recSheet();
+  else if(a==='saveRec'){const name=$('#rcName').value.trim(),amt=parseFloat($('#rcAmt').value.replace(/[^\d.]/g,'')),day=Math.min(31,Math.max(1,parseInt($('#rcDay').value)||1)),from=$('#rcFrom').value;
+    if(!name||!amt)return toast('Fill in the name and the amount.');if(!/^\d{4}-\d{2}$/.test(from))return toast('Choose the starting month.');
+    S.rec=S.rec||[];S.rec.push({id:'r'+Date.now().toString(36),name,amt:Math.round(amt*100)/100,cat:$('#rcCat').value,day,from,src:$('#rcSrc').value.trim()||'Monthly payment'});
+    const n=genRec();save();view.month=null;render();recSheet();toast(name+' added'+(n?', '+n+(n>1?' months':' month')+' recorded':'. It will be recorded on day '+day))}
+  else if(a==='rmRec'){S.rec=(S.rec||[]).filter(r=>r.id!==b.dataset.x);save();recSheet();toast('Stopped. Past months are kept.')}
   else if(a==='newcat'){newCatFor=b.dataset.id?+b.dataset.id:null;
     open(hd('My categories')+'<label class="field">New category name<input id="ncName" maxlength="30" placeholder="e.g. Kids, Pets, Car"></label><button class="btn primary" data-act="saveCat">Add category</button>'+((S.cats||[]).length?'<div class="field">Your own categories (tap to remove)<div class="chips">'+S.cats.map(c=>'<button class="chip" data-act="rmCat" data-x="'+esc(c[0])+'">'+esc(c[1])+' ✕</button>').join('')+'</div></div><p class="small muted" style="margin:0">Removing one moves its transactions to Other.</p>':''))}
   else if(a==='saveCat'){const n=$('#ncName').value.trim();if(!n)return toast('Type a name first.');
@@ -761,6 +769,21 @@ document.addEventListener('change',e=>{const t=e.target;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#scrim').hidden)close()});
 for(const ev of['dragover','drop'])document.addEventListener(ev,e=>{e.preventDefault();if(ev==='drop'&&e.dataTransfer&&e.dataTransfer.files.length){if($('#scrim').hidden||!$('#pend'))uploadSheet();addFiles(e.dataTransfer.files)}});
 
+function genRec(){const rs=S.rec||[];if(!rs.length)return 0;let n=0;const have=new Set(S.tx.map(x=>x.rec).filter(Boolean)),skip=S.recSkip||{},cur=today.slice(0,7);
+  for(const r of rs){let[y,m]=r.from.split('-').map(Number);
+    for(let g=0;g<240;g++){const mo=y+'-'+String(m).padStart(2,'0');if(mo>cur)break;
+      const d=mo+'-'+String(Math.min(r.day,new Date(y,m,0).getDate())).padStart(2,'0'),k=r.id+':'+mo;
+      if(d<=today&&!have.has(k)&&!skip[k]){if(S.sample){S.tx=[];S.sample=false}S.tx.push({id:S.seq++,date:d,desc:r.name,amt:r.amt,dir:'out',src:r.src||'Monthly payment',cat:r.cat,rec:k});n++}
+      if(++m>12){m=1;y++}}}
+  if(n)save();return n}
+function recSheet(){syncCats();const rs=S.rec||[];
+  open(hd('Monthly payments')+'<p class="muted" style="margin:0">For fixed payments that repeat every month, like rent, a car loan or insurance. The app adds each one by itself on its day, every month.</p>'+
+  (rs.length?'<div>'+rs.map(r=>'<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto auto"><span class="nm">'+esc(r.name)+'<span class="ct small muted">Day '+r.day+' · '+esc(CN[r.cat]||'Other')+' · since '+mLabel(r.from)+'</span></span><span>'+RM(r.amt)+'</span><button class="btn ghost" data-act="rmRec" data-x="'+esc(r.id)+'" aria-label="Stop this monthly payment" style="min-height:36px;padding:4px 10px">✕</button></div>').join('')+'<p class="small muted" style="margin:6px 0 0">Total '+RM(rs.reduce((a,r)=>a+r.amt,0))+' a month. Stopping one keeps the months already recorded.</p></div>':'')+
+  '<label class="field">What is it?<input id="rcName" maxlength="40" placeholder="e.g. Room rent"></label>'+
+  '<div class="row2"><label class="field">Amount (RM)<input id="rcAmt" inputmode="decimal" placeholder="0.00"></label><label class="field">Day of the month<input id="rcDay" inputmode="numeric" value="1"></label></div>'+
+  '<div class="row2"><label class="field">Category<select id="rcCat">'+CATS.filter(c=>!EXCL[c[0]]).map(c=>'<option value="'+c[0]+'"'+(c[0]==='bills'?' selected':'')+'>'+esc(c[1])+'</option>').join('')+'</select></label><label class="field">Starting from<input id="rcFrom" type="month" value="'+today.slice(0,7)+'"></label></div>'+
+  '<label class="field">Paid with<input id="rcSrc" maxlength="30" value="Bank transfer"></label><button class="btn primary" data-act="saveRec">Add monthly payment</button>'+
+  '<p class="small muted" style="margin:0">If this payment also shows in a statement you upload, it would be counted twice. Use this only for payments your statements do not show.</p>')}
 function pwLabel(){$('#pwBtn').textContent=ck?'Password settings':'Set password'}
 let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(ck&&hidAt&&Date.now()-hidAt>120000)location.reload()});
 function setTab(t){try{localStorage.setItem('manaduit.tab',t)}catch(e){}$('#tabSpend').hidden=t!=='spend';$('#tabTravel').hidden=t!=='travel';
@@ -768,7 +791,7 @@ function setTab(t){try{localStorage.setItem('manaduit.tab',t)}catch(e){}$('#tabS
   const f=$('#fab');if(t==='travel'){delete f.dataset.act;f.dataset.t='addexp';f.textContent='＋ Add expense';if(window.MDT)window.MDT.render()}else{delete f.dataset.t;f.dataset.act='upload';f.textContent='＋ Add statement';render()}}
 document.addEventListener('click',e=>{const b=e.target.closest('.tabs button');if(b)setTab(b.dataset.tab)});
 window.MDA={get S(){return S},render:()=>render(),save,open,close,toast,esc,RM,rm,today,hd,loadScript,MN};
-function boot2(){render();pwLabel();let t='spend';try{t=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}setTab(t)}
+function boot2(){genRec();render();pwLabel();let t='spend';try{t=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}setTab(t)}
 function start(hot){
   if(canLock&&hasLock()){$('#lock').hidden=false;$('#lockPw').focus();
     $('#lockForm').addEventListener('submit',e=>{e.preventDefault();$('#lockErr').textContent='';
