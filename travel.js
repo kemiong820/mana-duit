@@ -1,0 +1,195 @@
+/* Travel tab: trips, shared expenses, who owes what. Uses helpers from the main script (window.MDA). */
+(()=>{'use strict';
+const A=window.MDA,$=s=>document.querySelector(s),esc=A.esc,RM=A.RM,rm=A.rm;
+const CUR=['JPY','THB','SGD','IDR','KRW','CNY','HKD','TWD','VND','PHP','USD','EUR','GBP','AUD','INR','MYR'];
+const TC=[['food','Food & drinks'],['transport','Transport'],['stay','Stay'],['shopping','Shopping'],['fun','Tickets & fun'],['other','Other']];
+const TCN=Object.fromEntries(TC);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const num=v=>parseFloat(String(v).replace(/[^\d.]/g,''))||0;
+const r2=n=>Math.round(n*100)/100;
+let ed=null;
+
+function E(date,desc,amt,cat,split,by){return{id:uid(),date,desc,amt,cur:'JPY',rate:0.0295,myr:null,by:by||'me',split:split||null,cat}}
+function sampleTrip(){return{id:'sample',sample:true,name:'Sample: Tokyo with friends',cur:'JPY',rate:0.0295,rateOn:'',
+  people:[{id:'a',name:'Aiman'},{id:'b',name:'Mei Ling'},{id:'c',name:'Raj'}],
+  exp:[E('2026-12-01','Airbnb Shinjuku, 4 nights',96000,'stay'),E('2026-12-01','Suica cards top up',8000,'transport'),E('2026-12-02','Ichiran ramen',5200,'food'),E('2026-12-02','teamLab tickets',15200,'fun'),E('2026-12-03','Don Quijote snacks',6400,'shopping',['me','a']),E('2026-12-03','Izakaya dinner',18600,'food',null,'b'),E('2026-12-04','Airport limousine bus',12800,'transport')],
+  pay:[{id:'p1',from:'a',amt:500,date:'2026-12-05',note:'DuitNow'}]}}
+function trips(){const s=A.S;if(!s.trips||!s.trips.length){s.trips=[sampleTrip()];s.tripId='sample'}return s.trips}
+function trip(){const ts=trips();return ts.find(t=>t.id===A.S.tripId)||ts[ts.length-1]}
+const ids=t=>['me',...t.people.map(p=>p.id)];
+const nameOf=(t,id)=>id==='me'?'Me':(t.people.find(p=>p.id===id)||{name:'?'}).name;
+const val=e=>e.myr!=null?e.myr:e.cur==='MYR'?e.amt:e.amt*(e.rate||0);
+const fx=(amt,cur)=>cur+' '+amt.toLocaleString('en-MY',{maximumFractionDigits:2});
+const day=d=>{const x=new Date(d+'T00:00:00');return x.getDate()+' '+A.MN[x.getMonth()].slice(0,3)};
+function calc(t){
+  const owes={},paid={},back={};for(const i of ids(t))owes[i]=paid[i]=back[i]=0;
+  let total=0;
+  for(const e of t.exp){const m=val(e),sp=(e.split&&e.split.length?e.split:ids(t)).filter(i=>i in owes);total+=m;
+    if(e.by in paid)paid[e.by]+=m;for(const i of sp)owes[i]+=m/sp.length}
+  for(const p of t.pay)if(p.from in back)back[p.from]+=p.amt;
+  const bal={};for(const p of t.people)bal[p.id]=r2(owes[p.id]-paid[p.id]-back[p.id]);
+  return{owes,paid,back,bal,total};
+}
+
+function render(){
+  const t=trip(),c=calc(t),ts=trips(),host=$('#tabTravel');if(!host)return;
+  const due=t.people.reduce((s,p)=>s+c.bal[p.id],0),backAll=t.people.reduce((s,p)=>s+c.back[p.id],0);
+  let h='<header class="hero"><div class="hero-in"><div class="top"><div class="months" style="flex-wrap:wrap"><select id="tripSel" aria-label="Trip">'+ts.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===t.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select><button data-t="newtrip" style="padding:0 12px">New trip</button><button data-t="tripset" style="padding:0 12px">Settings</button></div></div>'+
+    '<div><div class="eyebrow">'+(due>=0?'Friends still owe you':'You owe your friends')+'</div><p class="total"><small>RM</small>'+rm(Math.abs(due))+'</p></div>'+
+    '<p class="heroline">Trip total <b>'+RM(c.total)+'</b> · your own share <b>'+RM(c.owes.me)+'</b><br>Paid back so far <b>'+RM(backAll)+'</b></p></div></header><main class="wrap">';
+  if(t.sample)h+='<div class="card banner"><p><b>This is a sample trip.</b> <span class="muted">Start your own trip and the sample disappears.</span></p><button class="btn primary" data-t="newtrip">Start a trip</button></div>';
+  h+='<div class="grid">';
+  // who owes
+  h+='<section class="card"><h2>Who owes what</h2>'+(t.people.length?t.people.map(p=>{const b=c.bal[p.id];
+    const pill=Math.abs(b)<0.005?'<span class="pill ok">Settled</span>':b>0?'<span class="pill">Owes '+RM(b)+'</span>':'<span class="pill rev">You owe '+RM(-b)+'</span>';
+    return'<div class="orow"><div class="who"><div class="nm">'+esc(p.name)+'</div><div class="small muted">Share '+RM(c.owes[p.id])+(c.paid[p.id]?' · paid for the group '+RM(c.paid[p.id]):'')+' · paid back '+RM(c.back[p.id])+'</div></div><div class="rt">'+pill+'<button class="btn" data-t="pay" data-x="'+esc(p.id)+'">'+(b<0?'Record what you paid':'Record payment')+'</button></div></div>'}).join(''):'<p class="empty">Add your friends in Settings.</p>')+
+    '<button class="btn" data-t="copysum" style="width:100%;margin-top:12px">Copy summary to send to friends</button></section>';
+  // categories
+  const cm=new Map();for(const e of t.exp)cm.set(e.cat||'other',(cm.get(e.cat||'other')||0)+val(e));
+  const cl=[...cm.entries()].sort((a,b)=>b[1]-a[1]),top=cl.length?cl[0][1]:1;
+  h+='<section class="card"><h2>Where the trip money went</h2>'+(cl.length?cl.map(([k,v])=>'<div class="crow"><span class="hd"><span class="nm">'+esc(TCN[k]||k)+'<span class="pc">'+Math.round(v/(c.total||1)*100)+'%</span></span><span>'+RM(v)+'</span></span><span class="tr"><span style="width:'+(v/top*100).toFixed(1)+'%"></span></span></div>').join(''):'<p class="empty">No expenses yet.</p>')+'</section>';
+  // rate
+  if(t.cur!=='MYR'){const exact=t.exp.filter(e=>e.myr!=null).length;
+    h+='<section class="card span2"><h2>Exchange rate</h2><p style="margin:0 0 4px"><b>1 '+esc(t.cur)+' = RM '+(t.rate?+t.rate.toPrecision(5):'not set')+'</b>'+(t.rateOn?' <span class="muted small">set '+day(t.rateOn)+'</span>':'')+'</p><p class="small muted" style="margin:0 0 12px">Each expense keeps the rate from the day you added it. When your card statement shows the real RM amount, open the expense and type it in, and that exact amount is used'+(exact?' ('+exact+' so far)':'')+'. At the end of the trip you can apply one final rate to everything else.</p><div class="tools"><button class="btn" data-t="liverate">Get today\'s rate</button><button class="btn" data-t="typerate">Type a rate</button><button class="btn" data-t="applyrate">Apply this rate to all expenses</button></div></section>'}
+  // expenses
+  const ex=t.exp.slice().sort((a,b)=>b.date.localeCompare(a.date));
+  h+='<section class="card span2"><h2>Expenses ('+ex.length+')</h2>'+(ex.length?ex.map(e=>{const sp=e.split&&e.split.length?e.split:null;
+    return'<button class="xrow" data-t="editexp" data-x="'+esc(e.id)+'"><span class="nm">'+esc(e.desc)+'</span><span class="am">'+RM(val(e))+'</span><span class="mt">'+day(e.date)+(e.cur!=='MYR'?' · '+esc(fx(e.amt,e.cur)):'')+(e.myr!=null&&e.cur!=='MYR'?' · exact RM':'')+' · paid by '+esc(nameOf(t,e.by))+' · '+(sp?'split: '+esc(sp.map(i=>nameOf(t,i)).join(', ')):'split by everyone')+'</span></button>'}).join(''):'<p class="empty">No expenses yet. Tap Add expense.</p>')+'</section>';
+  // payments
+  if(t.pay.length)h+='<section class="card span2"><h2>Payments recorded</h2>'+t.pay.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(p=>'<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto auto"><span class="nm">'+(p.amt>=0?esc(nameOf(t,p.from))+' paid you':'You paid '+esc(nameOf(t,p.from)))+'<span class="ct small muted">'+day(p.date)+(p.note?' · '+esc(p.note):'')+'</span></span><span>'+RM(Math.abs(p.amt))+'</span><button class="btn ghost" data-t="delpay" data-x="'+esc(p.id)+'" aria-label="Delete this payment" style="min-height:36px;padding:4px 10px">✕</button></div>').join('')+'</section>';
+  host.innerHTML=h+'</div></main>';
+}
+
+function needTrip(){if(trip().sample){tripSheet();A.toast('Start your trip first, then add expenses.');return true}return false}
+function curOpts(sel,list){return list.map(c=>'<option'+(c===sel?' selected':'')+'>'+c+'</option>').join('')}
+function tripSheet(){
+  A.open(A.hd('New trip')+'<label class="field">Trip name<input id="tName" placeholder="e.g. Bangkok March 2027"></label>'+
+  '<label class="field">Friends on this trip, separated by commas<textarea id="tPeople" rows="2" placeholder="Aiman, Mei Ling, Raj"></textarea></label>'+
+  '<div class="row2"><label class="field">Currency there<select id="tCur">'+curOpts('JPY',CUR)+'</select></label><label class="field">1 unit = RM<input id="tRate" inputmode="decimal" placeholder="e.g. 0.0295"></label></div>'+
+  '<button class="btn" data-t="getrate">Get today\'s rate</button><p class="small muted" style="margin:0">You are counted automatically. Leave the rate empty and the app tries to fetch it.</p>'+
+  '<button class="btn primary" data-t="savetrip">Start trip</button>');
+}
+function setSheet(){const t=trip();
+  A.open(A.hd('Trip settings')+'<label class="field">Trip name<input id="sName" value="'+esc(t.name)+'"></label>'+
+  '<div class="field">Friends<div class="chips">'+t.people.map(p=>'<button class="chip" data-t="rmperson" data-x="'+esc(p.id)+'">'+esc(p.name)+' ✕</button>').join('')+'</div></div>'+
+  '<div class="row2"><label class="field">Add a friend<input id="sAdd" placeholder="Name"></label><div class="field">&nbsp;<button class="btn" data-t="addperson">Add</button></div></div>'+
+  '<button class="btn primary" data-t="saveset">Save</button><button class="btn" data-t="deltrip" style="color:var(--warn)">Delete this trip</button>');
+}
+function expSheet(id){
+  const t=trip(),e=id?t.exp.find(x=>x.id===id):null;
+  ed=e?JSON.parse(JSON.stringify(e)):{id:null,date:A.today,desc:'',amt:'',cur:t.cur,rate:t.rate,myr:null,by:'me',split:null,cat:'food'};
+  const sp=ed.split&&ed.split.length?ed.split:ids(t),cl=[...new Set([t.cur,'MYR',ed.cur,...CUR])];
+  A.open(A.hd(e?'Edit expense':'Add expense')+
+  '<button class="btn" data-t="scan">Scan a receipt or screenshot</button><input type="file" id="xImg" accept="image/*" hidden><div id="xScan" class="small"></div>'+
+  '<div class="row2"><label class="field">Amount<input id="xAmt" inputmode="decimal" placeholder="0" value="'+esc(ed.amt)+'"></label><label class="field">Currency<select id="xCur">'+curOpts(ed.cur,cl)+'</select></label></div>'+
+  '<p id="xPrev" class="small muted" style="margin:-4px 0 0;min-height:19px"></p>'+
+  '<label class="field">What was it?<input id="xDesc" placeholder="e.g. Dinner at night market" value="'+esc(ed.desc)+'"></label>'+
+  '<div class="field">Type<div class="chips">'+TC.map(([k,n])=>'<button class="chip" data-t="xcat" data-x="'+k+'" aria-pressed="'+(ed.cat===k)+'">'+n+'</button>').join('')+'</div></div>'+
+  '<div class="row2"><label class="field">Date<input id="xDate" type="date" value="'+esc(ed.date)+'"></label><label class="field">Who paid?<select id="xBy">'+ids(t).map(i=>'<option value="'+esc(i)+'"'+(ed.by===i?' selected':'')+'>'+esc(nameOf(t,i))+'</option>').join('')+'</select></label></div>'+
+  '<div class="field">Split between (tap to leave someone out)<div class="chips">'+ids(t).map(i=>'<button class="chip" data-t="xsplit" data-x="'+esc(i)+'" aria-pressed="'+sp.includes(i)+'">'+esc(nameOf(t,i))+'</button>').join('')+'</div></div>'+
+  '<details'+(ed.myr!=null?' open':'')+'><summary>Exchange rate and exact RM amount</summary><div class="row2" style="padding-top:6px"><label class="field">1 unit = RM<input id="xRate" inputmode="decimal" value="'+esc(ed.rate||'')+'"></label><label class="field">Exact RM charged (optional)<input id="xMyr" inputmode="decimal" placeholder="from card statement" value="'+(ed.myr!=null?esc(ed.myr):'')+'"></label></div></details>'+
+  '<button class="btn primary" data-t="saveexp">'+(e?'Save changes':'Add expense')+'</button>'+(e?'<button class="btn" data-t="delexp" style="color:var(--warn)">Delete this expense</button>':''));
+  prev();
+}
+function prev(){const p=$('#xPrev');if(!p)return;const a=num($('#xAmt').value),cur=$('#xCur').value,m=$('#xMyr').value.trim(),r=num($('#xRate').value);
+  const n=document.querySelectorAll('[data-t="xsplit"][aria-pressed="true"]').length||1;
+  const v=m?num(m):cur==='MYR'?a:a*r;
+  p.textContent=a?(cur!=='MYR'&&!r&&!m?'Set the exchange rate below to see the RM amount.':'= '+RM(v)+(m?' exact':'')+' · '+RM(v/n)+' each for '+n+(n>1?' people':' person')):''}
+function payMsg(t,pid){const c=calc(t),b=c.bal[pid];
+  A.open(A.hd(b<0?'You paid '+esc(nameOf(t,pid)):'Payment from '+esc(nameOf(t,pid)))+'<p class="muted" style="margin:0">'+(Math.abs(b)<0.005?'Already settled.':b>0?'Still owes '+RM(b)+'. Part payments are fine, record each one as it comes.':'You owe them '+RM(-b)+'.')+'</p>'+
+  '<div class="row2"><label class="field">Amount (RM)<input id="pAmt" inputmode="decimal" value="'+(Math.abs(b)>0.005?Math.abs(b).toFixed(2):'')+'"></label><label class="field">Date<input id="pDate" type="date" value="'+A.today+'"></label></div>'+
+  '<label class="field">Note (optional)<input id="pNote" placeholder="e.g. DuitNow, cash"></label><button class="btn primary" data-t="savepay" data-x="'+esc(pid)+'" data-sign="'+(b<0?-1:1)+'">Save payment</button>');
+}
+function summary(t){const c=calc(t);let s=t.name+' (all in RM)\nTrip total: '+RM(c.total)+'\n';
+  for(const p of t.people){const b=c.bal[p.id];s+='\n'+p.name+': share '+RM(c.owes[p.id])+(c.paid[p.id]?', paid for group '+RM(c.paid[p.id]):'')+(c.back[p.id]?', paid back '+RM(c.back[p.id]):'')+' → '+(Math.abs(b)<0.005?'settled':b>0?'still owes '+RM(b):'to receive '+RM(-b))}
+  if(t.cur!=='MYR')s+='\n\nRate: 1 '+t.cur+' = RM '+(+t.rate.toPrecision(5))+', or the exact card amount where known.';
+  return s}
+
+async function fetchRate(cur){
+  if(cur==='MYR')return 1;
+  for(const u of['https://open.er-api.com/v6/latest/'+cur,'https://api.frankfurter.app/latest?from='+cur+'&to=MYR']){
+    try{const j=await(await fetch(u)).json(),v=j&&j.rates&&j.rates.MYR;if(v>0)return v}catch(e){}}
+  throw new Error('no rate');
+}
+/* Receipt reading, on the device. */
+function amounts(text){
+  const out=[];
+  for(const line of text.split('\n')){
+    const tot=/total|jumlah|amount|grand|合計|合计|รวม|tổng|bayar|payment|paid/i.test(line)&&!/sub\s?-?total|tax|sst|gst|vat|service|change|cash|tunai|baki|round/i.test(line);
+    const re=/\d{1,3}(?:[,.]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?/g;let m;
+    while(m=re.exec(line)){const s=m[0],b=line[m.index-1]||'',a=line[m.index+s.length]||'';
+      if(/[\/:\-#]/.test(b)||/[\/:\-%]/.test(a))continue;
+      if(/^\d+$/.test(s)&&s.length>7)continue;
+      const dm=/[.,](\d{1,2})$/.exec(s);
+      const v=dm?parseFloat(s.slice(0,dm.index).replace(/[.,]/g,'')+'.'+dm[1]):parseFloat(s.replace(/[.,]/g,''));
+      if(v>0&&v<1e8)out.push({v,tot})}}
+  const seen=new Set(),u=[];
+  for(const o of out.sort((x,y)=>(y.tot-x.tot)||(y.v-x.v))){if(seen.has(o.v))continue;seen.add(o.v);u.push(o)}
+  return u.slice(0,6);
+}
+async function shrink(file){try{const bm=await createImageBitmap(file),k=Math.min(1,1800/Math.max(bm.width,bm.height));if(k===1)return file;
+  const cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);
+  return await new Promise(r=>cv.toBlob(b=>r(b||file),'image/jpeg',.92))}catch(e){return file}}
+async function scan(file){
+  const box=$('#xScan');box.textContent='Reading the picture on your phone… the first time takes a little longer.';
+  try{
+    if(!window.Tesseract)await A.loadScript('lib/tesseract/tesseract.min.js');
+    const base=new URL('lib/tesseract/',location.href).href;
+    const w=await Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base});
+    const r=await w.recognize(await shrink(file));await w.terminate();
+    const c=amounts(r.data.text||'');if(!$('#xScan'))return;
+    if(!c.length){box.textContent='No amount found in that picture. Type it in below.';return}
+    box.innerHTML='<div class="field">Tap the right amount<div class="chips">'+c.map(o=>'<button class="chip" data-t="pick" data-x="'+o.v+'">'+o.v.toLocaleString('en-MY',{maximumFractionDigits:2})+(o.tot?' (total)':'')+'</button>').join('')+'</div></div>';
+    if(!$('#xAmt').value){$('#xAmt').value=c[0].v;prev()}
+  }catch(e){if($('#xScan'))box.textContent='The picture could not be read. Type the amount in below.'}
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-t]');if(!b)return;
+  const a=b.dataset.t,x=b.dataset.x,t=trip(),S=A.S,done=()=>{A.save();render()};
+  if(a==='newtrip')tripSheet();
+  else if(a==='tripset'){if(!needTrip())setSheet()}
+  else if(a==='addexp'){if(!needTrip())expSheet()}
+  else if(a==='editexp'){if(!needTrip())expSheet(x)}
+  else if(a==='getrate'){const cur=$('#tCur').value;b.textContent='Getting rate…';fetchRate(cur).then(v=>{$('#tRate').value=+v.toPrecision(5);b.textContent='Get today\'s rate'},()=>{b.textContent='Get today\'s rate';A.toast('Could not get the rate. Check your internet or type it in.')})}
+  else if(a==='savetrip'){const name=$('#tName').value.trim()||'My trip',cur=$('#tCur').value,rate=num($('#tRate').value);
+    const people=$('#tPeople').value.split(/[,\n]/).map(s=>s.trim()).filter(Boolean).map(n=>({id:uid(),name:n.slice(0,30)}));
+    const nt={id:uid(),name:name.slice(0,50),cur,rate:cur==='MYR'?1:rate,rateOn:rate?A.today:'',people,exp:[],pay:[]};
+    S.trips=trips().filter(z=>!z.sample);S.trips.push(nt);S.tripId=nt.id;A.close();done();
+    if(!nt.rate)fetchRate(cur).then(v=>{nt.rate=v;nt.rateOn=A.today;done();A.toast('Rate set: 1 '+cur+' = RM '+(+v.toPrecision(5)))},()=>A.toast('Set the exchange rate before adding expenses.'))}
+  else if(a==='addperson'){const n=$('#sAdd').value.trim();if(!n)return;t.people.push({id:uid(),name:n.slice(0,30)});t.name=$('#sName').value.trim()||t.name;done();setSheet()}
+  else if(a==='rmperson'){if(t.exp.some(z=>z.by===x||(z.split&&z.split.includes(x)))||t.pay.some(z=>z.from===x)||t.exp.some(z=>!z.split))return A.toast('This friend is part of recorded expenses, so cannot be removed.');
+    t.people=t.people.filter(p=>p.id!==x);done();setSheet()}
+  else if(a==='saveset'){t.name=$('#sName').value.trim()||t.name;const n=$('#sAdd').value.trim();if(n)t.people.push({id:uid(),name:n.slice(0,30)});A.close();done()}
+  else if(a==='deltrip'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete this trip';return}S.trips=trips().filter(z=>z.id!==t.id);S.tripId=null;A.close();done()}
+  else if(a==='xcat'){ed.cat=x;document.querySelectorAll('[data-t="xcat"]').forEach(z=>z.setAttribute('aria-pressed',z===b))}
+  else if(a==='xsplit'){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');prev()}
+  else if(a==='scan')$('#xImg').click();
+  else if(a==='pick'){$('#xAmt').value=x;prev()}
+  else if(a==='saveexp'){const amt=num($('#xAmt').value),cur=$('#xCur').value,rate=num($('#xRate').value),m=$('#xMyr').value.trim();
+    if(!amt)return A.toast('Type the amount first.');
+    if(cur!=='MYR'&&!rate&&!m)return A.toast('Set the exchange rate, or type the exact RM amount.');
+    const sp=[...document.querySelectorAll('[data-t="xsplit"][aria-pressed="true"]')].map(z=>z.dataset.x);
+    if(!sp.length)return A.toast('Choose at least one person to split between.');
+    const o={id:ed.id||uid(),date:$('#xDate').value||A.today,desc:$('#xDesc').value.trim().slice(0,80)||TCN[ed.cat],amt,cur,rate:cur==='MYR'?1:rate,myr:m?num(m):null,by:$('#xBy').value,split:sp.length===ids(t).length?null:sp,cat:ed.cat};
+    const i=t.exp.findIndex(z=>z.id===o.id);if(i>=0)t.exp[i]=o;else t.exp.push(o);A.close();done();A.toast(i>=0?'Expense updated':'Expense added')}
+  else if(a==='delexp'){t.exp=t.exp.filter(z=>z.id!==ed.id);A.close();done();A.toast('Expense deleted')}
+  else if(a==='pay'){if(!needTrip())payMsg(t,x)}
+  else if(a==='savepay'){const amt=num($('#pAmt').value);if(!amt)return A.toast('Type the amount first.');
+    t.pay.push({id:uid(),from:x,amt:amt*(+b.dataset.sign||1),date:$('#pDate').value||A.today,note:$('#pNote').value.trim().slice(0,40)});A.close();done();A.toast('Payment recorded')}
+  else if(a==='delpay'){if(needTrip())return;t.pay=t.pay.filter(z=>z.id!==x);done()}
+  else if(a==='copysum'){navigator.clipboard.writeText(summary(t)).then(()=>A.toast('Copied. Paste it into WhatsApp.'),()=>A.toast('Copying was blocked by the browser.'))}
+  else if(a==='liverate'){if(needTrip())return;b.textContent='Getting rate…';fetchRate(t.cur).then(v=>{t.rate=v;t.rateOn=A.today;done();A.toast('1 '+t.cur+' = RM '+(+v.toPrecision(5)))},()=>{render();A.toast('Could not get the rate. Check your internet or type it in.')})}
+  else if(a==='typerate'){if(needTrip())return;A.open(A.hd('Exchange rate')+'<label class="field">1 '+esc(t.cur)+' = RM<input id="rRate" inputmode="decimal" value="'+esc(t.rate||'')+'"></label><p class="small muted" style="margin:0">Use the rate your card or money changer really gave you.</p><button class="btn primary" data-t="saverate">Save rate</button>')}
+  else if(a==='saverate'){const v=num($('#rRate').value);if(!v)return A.toast('Type a rate first.');t.rate=v;t.rateOn=A.today;A.close();done()}
+  else if(a==='applyrate'){if(needTrip())return;if(!t.rate)return A.toast('Set the rate first.');let n=0;for(const z of t.exp)if(z.cur===t.cur&&z.myr==null){z.rate=t.rate;n++}done();A.toast(n+' expenses now use 1 '+t.cur+' = RM '+(+t.rate.toPrecision(5)))}
+});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='tripSel'){A.S.tripId=t.value;A.save();render()}
+  else if(t.id==='xImg'&&t.files[0]){scan(t.files[0]);t.value=''}
+  else if(t.id==='xCur'){const cur=t.value,tr=trip();if(cur==='MYR')$('#xRate').value=1;else if(cur===tr.cur)$('#xRate').value=tr.rate||'';else{$('#xRate').value='';fetchRate(cur).then(v=>{if($('#xRate')&&$('#xCur').value===cur){$('#xRate').value=+v.toPrecision(5);prev()}},()=>{})}prev()}
+});
+document.addEventListener('input',e=>{if(/^x(Amt|Rate|Myr)$/.test(e.target.id))prev()});
+window.MDT={render,amounts,calc};
+if(!$('#tabTravel').hidden)render();
+})();
