@@ -748,9 +748,9 @@ function pwLabel(){$('#pwBtn').textContent=ck?'Password settings':'Set password'
 let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(ck&&hidAt&&Date.now()-hidAt>120000)location.reload()});
 function setTab(t){try{localStorage.setItem('manaduit.tab',t)}catch(e){}$('#tabSpend').hidden=t!=='spend';$('#tabTravel').hidden=t!=='travel';
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
-  const f=$('#fab');if(t==='travel'){delete f.dataset.act;f.dataset.t='addexp';f.textContent='＋ Add expense';if(window.MDT)window.MDT.render()}else{delete f.dataset.t;f.dataset.act='upload';f.textContent='＋ Add statement'}}
+  const f=$('#fab');if(t==='travel'){delete f.dataset.act;f.dataset.t='addexp';f.textContent='＋ Add expense';if(window.MDT)window.MDT.render()}else{delete f.dataset.t;f.dataset.act='upload';f.textContent='＋ Add statement';render()}}
 document.addEventListener('click',e=>{const b=e.target.closest('.tabs button');if(b)setTab(b.dataset.tab)});
-window.MDA={get S(){return S},save,open,close,toast,esc,RM,rm,today,hd,loadScript,MN};
+window.MDA={get S(){return S},render:()=>render(),save,open,close,toast,esc,RM,rm,today,hd,loadScript,MN};
 function boot2(){render();pwLabel();let t='spend';try{t=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}setTab(t)}
 function start(hot){
   if(canLock&&hasLock()){$('#lock').hidden=false;$('#lockPw').focus();

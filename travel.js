@@ -21,11 +21,20 @@ const nameOf=(t,id)=>id==='me'?'Me':(t.people.find(p=>p.id===id)||{name:'?'}).na
 const val=e=>e.myr!=null?e.myr:e.cur==='MYR'?e.amt:e.amt*(e.rate||0);
 const fx=(amt,cur)=>cur+' '+amt.toLocaleString('en-MY',{maximumFractionDigits:2});
 const day=d=>{const x=new Date(d+'T00:00:00');return x.getDate()+' '+A.MN[x.getMonth()].slice(0,3)};
+function parts(t,e){const m=val(e),all=ids(t),sp=(e.split&&e.split.length?e.split:all).filter(i=>all.includes(i)),o={};
+  if(e.shares){let s=0;for(const i of sp)s+=+e.shares[i]||0;for(const i of sp)o[i]=s?m*(+e.shares[i]||0)/s:0}else for(const i of sp)o[i]=m/sp.length;return o}
+const SMAP={food:'food',transport:'transport',stay:'fun',shopping:'shopping',fun:'fun',other:'other'};
+function pushShare(t){const S=A.S;if(S.sample){S.tx=[];S.sample=false}
+  S.tx=S.tx.filter(x=>x.trip!==t.id);let n=0,sum=0;
+  for(const e of t.exp){const p=r2(parts(t,e).me||0);
+    if(e.txId){const x=S.tx.find(z=>z.id===e.txId);if(x)x.cat='moved'}
+    if(p<0.005)continue;S.tx.push({id:S.seq++,date:e.date,desc:e.desc+' (my share)',amt:p,dir:'out',src:'Trip: '+t.name,cat:SMAP[e.cat]||'other',trip:t.id});n++;sum+=p}
+  t.pushed=A.today;A.save();render();A.toast(n+' items, '+RM(sum)+', added to My spending')}
 function calc(t){
   const owes={},paid={},back={};for(const i of ids(t))owes[i]=paid[i]=back[i]=0;
   let total=0;
-  for(const e of t.exp){const m=val(e),sp=(e.split&&e.split.length?e.split:ids(t)).filter(i=>i in owes);total+=m;
-    if(e.by in paid)paid[e.by]+=m;for(const i of sp)owes[i]+=m/sp.length}
+  for(const e of t.exp){const m=val(e),pt=parts(t,e);total+=m;
+    if(e.by in paid)paid[e.by]+=m;for(const i in pt)owes[i]+=pt[i]}
   for(const p of t.pay)if(p.from in back)back[p.from]+=p.amt;
   const bal={};for(const p of t.people)bal[p.id]=r2(owes[p.id]-paid[p.id]-back[p.id]);
   return{owes,paid,back,bal,total};
@@ -41,20 +50,20 @@ function render(){
   h+='<div class="grid">';
   // who owes
   h+='<section class="card"><h2>Who owes what</h2>'+(t.people.length?t.people.map(p=>{const b=c.bal[p.id];
-    const pill=Math.abs(b)<0.005?'<span class="pill ok">Settled</span>':b>0?'<span class="pill">Owes '+RM(b)+'</span>':'<span class="pill rev">You owe '+RM(-b)+'</span>';
-    return'<div class="orow"><div class="who"><div class="nm">'+esc(p.name)+'</div><div class="small muted">Share '+RM(c.owes[p.id])+(c.paid[p.id]?' · paid for the group '+RM(c.paid[p.id]):'')+' · paid back '+RM(c.back[p.id])+'</div></div><div class="rt">'+pill+'<button class="btn" data-t="pay" data-x="'+esc(p.id)+'">'+(b<0?'Record what you paid':'Record payment')+'</button></div></div>'}).join(''):'<p class="empty">Add your friends in Settings.</p>')+
+    const pill=Math.abs(b)<0.005?'<span class="pill ok">Settled</span>':b>0?'<span class="pill">Owes '+RM(b)+'</span>':'<span class="pill rev">Paid extra '+RM(-b)+'</span>';
+    return'<div class="orow"><div class="who"><div class="nm">'+esc(p.name)+'</div><div class="small muted">Share '+RM(c.owes[p.id])+(c.paid[p.id]?' · paid for the group '+RM(c.paid[p.id]):'')+' · paid back '+RM(c.back[p.id])+'</div></div><div class="rt">'+pill+'<button class="btn" data-t="pay" data-x="'+esc(p.id)+'">Record payment</button></div></div>'}).join(''):'<p class="empty">Add your friends in Settings.</p>')+
     '<button class="btn" data-t="copysum" style="width:100%;margin-top:12px">Copy summary to send to friends</button></section>';
   // categories
   const cm=new Map();for(const e of t.exp)cm.set(e.cat||'other',(cm.get(e.cat||'other')||0)+val(e));
   const cl=[...cm.entries()].sort((a,b)=>b[1]-a[1]),top=cl.length?cl[0][1]:1;
-  h+='<section class="card"><h2>Where the trip money went</h2>'+(cl.length?cl.map(([k,v])=>'<div class="crow"><span class="hd"><span class="nm">'+esc(TCN[k]||k)+'<span class="pc">'+Math.round(v/(c.total||1)*100)+'%</span></span><span>'+RM(v)+'</span></span><span class="tr"><span style="width:'+(v/top*100).toFixed(1)+'%"></span></span></div>').join(''):'<p class="empty">No expenses yet.</p>')+'</section>';
+  h+='<section class="card"><h2>Where the trip money went</h2>'+(cl.length?cl.map(([k,v])=>'<div class="crow"><span class="hd"><span class="nm">'+esc(TCN[k]||k)+'<span class="pc">'+Math.round(v/(c.total||1)*100)+'%</span></span><span>'+RM(v)+'</span></span><span class="tr"><span style="width:'+(v/top*100).toFixed(1)+'%"></span></span></div>').join(''):'<p class="empty">No expenses yet.</p>')+(t.sample?'':'<p class="note small muted">When the trip is over, add only <b>your own share</b> ('+RM(c.owes.me)+') to My spending, sorted by type.'+(t.pushed?' Last added '+day(t.pushed)+'. Tap again after any changes.':'')+'</p><button class="btn" data-t="pushshare" style="width:100%">'+(t.pushed?'Update my share in My spending':'Add my share to My spending')+'</button>')+'</section>';
   // rate
   if(t.cur!=='MYR'){const exact=t.exp.filter(e=>e.myr!=null).length;
     h+='<section class="card span2"><h2>Exchange rate</h2><p style="margin:0 0 4px"><b>1 '+esc(t.cur)+' = RM '+(t.rate?+t.rate.toPrecision(5):'not set')+'</b>'+(t.rateOn?' <span class="muted small">set '+day(t.rateOn)+'</span>':'')+'</p><p class="small muted" style="margin:0 0 12px">Each expense keeps the rate from the day you added it. When your card statement shows the real RM amount, open the expense and type it in, and that exact amount is used'+(exact?' ('+exact+' so far)':'')+'. At the end of the trip you can apply one final rate to everything else.</p><div class="tools"><button class="btn" data-t="liverate">Get today\'s rate</button><button class="btn" data-t="typerate">Type a rate</button><button class="btn" data-t="applyrate">Apply this rate to all expenses</button><button class="btn primary" data-t="match">Fill exact RM from my statements</button></div></section>'}
   // expenses
   const ex=t.exp.slice().sort((a,b)=>b.date.localeCompare(a.date));
   h+='<section class="card span2"><h2>Expenses ('+ex.length+')</h2>'+(ex.length?ex.map(e=>{const sp=e.split&&e.split.length?e.split:null;
-    return'<button class="xrow" data-t="editexp" data-x="'+esc(e.id)+'"><span class="nm">'+esc(e.desc)+'</span><span class="am">'+RM(val(e))+'</span><span class="mt">'+day(e.date)+(e.cur!=='MYR'?' · '+esc(fx(e.amt,e.cur)):'')+(e.myr!=null&&e.cur!=='MYR'?' · exact RM':'')+' · paid by '+esc(nameOf(t,e.by))+' · '+(sp?'split: '+esc(sp.map(i=>nameOf(t,i)).join(', ')):'split by everyone')+'</span></button>'}).join(''):'<p class="empty">No expenses yet. Tap Add expense.</p>')+'</section>';
+    return'<button class="xrow" data-t="editexp" data-x="'+esc(e.id)+'"><span class="nm">'+esc(e.desc)+'</span><span class="am">'+RM(val(e))+'</span><span class="mt">'+day(e.date)+(e.cur!=='MYR'?' · '+esc(fx(e.amt,e.cur)):'')+(e.myr!=null&&e.cur!=='MYR'?' · exact RM':'')+' · paid by '+esc(nameOf(t,e.by))+' · '+(e.shares?'own amounts: '+esc((sp||ids(t)).map(i=>nameOf(t,i)+' '+(+e.shares[i]||0)).join(', ')):sp?'split: '+esc(sp.map(i=>nameOf(t,i)).join(', ')):'split by everyone')+'</span></button>'}).join(''):'<p class="empty">No expenses yet. Tap Add expense.</p>')+'</section>';
   // payments
   if(t.pay.length)h+='<section class="card span2"><h2>Payments recorded</h2>'+t.pay.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(p=>'<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto auto"><span class="nm">'+(p.amt>=0?esc(nameOf(t,p.from))+' paid you':'You paid '+esc(nameOf(t,p.from)))+'<span class="ct small muted">'+day(p.date)+(p.note?' · '+esc(p.note):'')+'</span></span><span>'+RM(Math.abs(p.amt))+'</span><button class="btn ghost" data-t="delpay" data-x="'+esc(p.id)+'" aria-label="Delete this payment" style="min-height:36px;padding:4px 10px">✕</button></div>').join('')+'</section>';
   host.innerHTML=h+'</div></main>';
@@ -87,18 +96,26 @@ function expSheet(id){
   '<div class="field">Type<div class="chips">'+TC.map(([k,n])=>'<button class="chip" data-t="xcat" data-x="'+k+'" aria-pressed="'+(ed.cat===k)+'">'+n+'</button>').join('')+'</div></div>'+
   '<div class="row2"><label class="field">Date<input id="xDate" type="date" value="'+esc(ed.date)+'"></label><label class="field">Who paid?<select id="xBy">'+ids(t).map(i=>'<option value="'+esc(i)+'"'+(ed.by===i?' selected':'')+'>'+esc(nameOf(t,i))+'</option>').join('')+'</select></label></div>'+
   '<div class="field">Split between (tap to leave someone out)<div class="chips">'+ids(t).map(i=>'<button class="chip" data-t="xsplit" data-x="'+esc(i)+'" aria-pressed="'+sp.includes(i)+'">'+esc(nameOf(t,i))+'</button>').join('')+'</div></div>'+
+  '<button class="chip" data-t="xmode" aria-pressed="'+!!ed.shares+'" style="align-self:flex-start">Not equal? Type each person\'s amount</button><div id="xShares"></div>'+
   '<details'+(ed.myr!=null?' open':'')+'><summary>Exchange rate and exact RM amount</summary><div class="row2" style="padding-top:6px"><label class="field">1 unit = RM<input id="xRate" inputmode="decimal" value="'+esc(ed.rate||'')+'"></label><label class="field">Exact RM charged (optional)<input id="xMyr" inputmode="decimal" placeholder="from card statement" value="'+(ed.myr!=null?esc(ed.myr):'')+'"></label></div></details>'+
   '<button class="btn primary" data-t="saveexp">'+(e?'Save changes':'Add expense')+'</button>'+(e?'<button class="btn" data-t="delexp" style="color:var(--warn)">Delete this expense</button>':''));
-  prev();
+  sharesUI();prev();
 }
+function keepShares(){if(!ed.shares)return;document.querySelectorAll('[data-xs]').forEach(z=>ed.shares[z.dataset.xs]=z.value)}
+function sharesUI(){const box=$('#xShares');if(!box)return;const t=trip();
+  if(!ed.shares){box.innerHTML='';return}
+  const sel=[...document.querySelectorAll('[data-t="xsplit"][aria-pressed="true"]')].map(z=>z.dataset.x);
+  box.innerHTML='<div class="row2" style="padding-top:8px">'+sel.map(i=>'<label class="field">'+esc(nameOf(t,i))+'<input data-xs="'+esc(i)+'" id="xs_'+esc(i)+'" inputmode="decimal" placeholder="0" value="'+esc(ed.shares[i]||'')+'"></label>').join('')+'</div>'}
 function prev(){const p=$('#xPrev');if(!p)return;const a=num($('#xAmt').value),cur=$('#xCur').value,m=$('#xMyr').value.trim(),r=num($('#xRate').value);
   const n=document.querySelectorAll('[data-t="xsplit"][aria-pressed="true"]').length||1;
   const v=m?num(m):cur==='MYR'?a:a*r;
+  if(ed&&ed.shares){let s=0;document.querySelectorAll('[data-xs]').forEach(z=>s+=num(z.value));const left=r2(a-s);
+    p.textContent=a?'Typed '+fx(r2(s),cur)+' of '+fx(a,cur)+(Math.abs(left)<0.011?' · all shared out':left>0?' · '+fx(left,cur)+' still to share':' · '+fx(-left,cur)+' too much'):'';return}
   p.textContent=a?(cur!=='MYR'&&!r&&!m?'Set the exchange rate below to see the RM amount.':'= '+RM(v)+(m?' exact':'')+' · '+RM(v/n)+' each for '+n+(n>1?' people':' person')):''}
 function payMsg(t,pid){const c=calc(t),b=c.bal[pid];
-  A.open(A.hd(b<0?'You paid '+esc(nameOf(t,pid)):'Payment from '+esc(nameOf(t,pid)))+'<p class="muted" style="margin:0">'+(Math.abs(b)<0.005?'Already settled.':b>0?'Still owes '+RM(b)+'. Part payments are fine, record each one as it comes.':'You owe them '+RM(-b)+'.')+'</p>'+
+  A.open(A.hd(b<0?'You paid '+esc(nameOf(t,pid)):'Payment from '+esc(nameOf(t,pid)))+'<p class="muted" style="margin:0">'+(Math.abs(b)<0.005?'Already settled.':b>0?'Still owes '+RM(b)+'. Part payments and cash given in advance are fine, record each one as it comes.':'You owe them '+RM(-b)+'.')+'</p>'+
   '<div class="row2"><label class="field">Amount (RM)<input id="pAmt" inputmode="decimal" value="'+(Math.abs(b)>0.005?Math.abs(b).toFixed(2):'')+'"></label><label class="field">Date<input id="pDate" type="date" value="'+A.today+'"></label></div>'+
-  '<label class="field">Note (optional)<input id="pNote" placeholder="e.g. DuitNow, cash"></label><button class="btn primary" data-t="savepay" data-x="'+esc(pid)+'" data-sign="'+(b<0?-1:1)+'">Save payment</button>');
+  '<label class="field">Who paid whom?<select id="pDir"><option value="1"'+(b<0?'':' selected')+'>'+esc(nameOf(t,pid))+' paid me</option><option value="-1"'+(b<0?' selected':'')+'>I paid '+esc(nameOf(t,pid))+'</option></select></label><label class="field">Note (optional)<input id="pNote" placeholder="e.g. DuitNow, cash"></label><button class="btn primary" data-t="savepay" data-x="'+esc(pid)+'" data-sign="'+(b<0?-1:1)+'">Save payment</button>');
 }
 function summary(t){const c=calc(t);let s=t.name+' (all in RM)\nTrip total: '+RM(c.total)+'\n';
   for(const p of t.people){const b=c.bal[p.id];s+='\n'+p.name+': share '+RM(c.owes[p.id])+(c.paid[p.id]?', paid for group '+RM(c.paid[p.id]):'')+(c.back[p.id]?', paid back '+RM(c.back[p.id]):'')+' → '+(Math.abs(b)<0.005?'settled':b>0?'still owes '+RM(b):'to receive '+RM(-b))}
@@ -185,7 +202,9 @@ document.addEventListener('click',e=>{
   else if(a==='saveset'){t.name=$('#sName').value.trim()||t.name;const n=$('#sAdd').value.trim();if(n)t.people.push({id:uid(),name:n.slice(0,30)});A.close();done()}
   else if(a==='deltrip'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete this trip';return}S.trips=trips().filter(z=>z.id!==t.id);S.tripId=null;A.close();done()}
   else if(a==='xcat'){ed.cat=x;document.querySelectorAll('[data-t="xcat"]').forEach(z=>z.setAttribute('aria-pressed',z===b))}
-  else if(a==='xsplit'){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');prev()}
+  else if(a==='xsplit'){keepShares();b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');sharesUI();prev()}
+  else if(a==='xmode'){ed.shares=ed.shares?null:{};b.setAttribute('aria-pressed',!!ed.shares);sharesUI();prev()}
+  else if(a==='pushshare'){if(!needTrip())pushShare(t)}
   else if(a==='scan')$('#xImg').click();
   else if(a==='pick'){$('#xAmt').value=x;prev()}
   else if(a==='saveexp'){const amt=num($('#xAmt').value),cur=$('#xCur').value,rate=num($('#xRate').value),m=$('#xMyr').value.trim();
@@ -193,12 +212,14 @@ document.addEventListener('click',e=>{
     if(cur!=='MYR'&&!rate&&!m)return A.toast('Set the exchange rate, or type the exact RM amount.');
     const sp=[...document.querySelectorAll('[data-t="xsplit"][aria-pressed="true"]')].map(z=>z.dataset.x);
     if(!sp.length)return A.toast('Choose at least one person to split between.');
-    const o={id:ed.id||uid(),date:$('#xDate').value||A.today,desc:$('#xDesc').value.trim().slice(0,80)||TCN[ed.cat],amt,cur,rate:cur==='MYR'?1:rate,myr:m?num(m):null,by:$('#xBy').value,split:sp.length===ids(t).length?null:sp,cat:ed.cat};
+    let shares=null;if(ed.shares){keepShares();shares={};let sum=0;for(const i of sp){shares[i]=num(ed.shares[i]);sum+=shares[i]}
+      if(Math.abs(sum-amt)>0.011)return A.toast('The amounts add up to '+r2(sum)+', but the expense is '+amt+'.')}
+    const o={shares,txId:ed.txId||null,id:ed.id||uid(),date:$('#xDate').value||A.today,desc:$('#xDesc').value.trim().slice(0,80)||TCN[ed.cat],amt,cur,rate:cur==='MYR'?1:rate,myr:m?num(m):null,by:$('#xBy').value,split:sp.length===ids(t).length&&!shares?null:sp,cat:ed.cat};
     const i=t.exp.findIndex(z=>z.id===o.id);if(i>=0)t.exp[i]=o;else t.exp.push(o);A.close();done();A.toast(i>=0?'Expense updated':'Expense added')}
   else if(a==='delexp'){t.exp=t.exp.filter(z=>z.id!==ed.id);A.close();done();A.toast('Expense deleted')}
   else if(a==='pay'){if(!needTrip())payMsg(t,x)}
   else if(a==='savepay'){const amt=num($('#pAmt').value);if(!amt)return A.toast('Type the amount first.');
-    t.pay.push({id:uid(),from:x,amt:amt*(+b.dataset.sign||1),date:$('#pDate').value||A.today,note:$('#pNote').value.trim().slice(0,40)});A.close();done();A.toast('Payment recorded')}
+    t.pay.push({id:uid(),from:x,amt:amt*(+$('#pDir').value||1),date:$('#pDate').value||A.today,note:$('#pNote').value.trim().slice(0,40)});A.close();done();A.toast('Payment recorded')}
   else if(a==='delpay'){if(needTrip())return;t.pay=t.pay.filter(z=>z.id!==x);done()}
   else if(a==='copysum'){navigator.clipboard.writeText(summary(t)).then(()=>A.toast('Copied. Paste it into WhatsApp.'),()=>A.toast('Copying was blocked by the browser.'))}
   else if(a==='liverate'){if(needTrip())return;b.textContent='Getting rate…';fetchRate(t.cur).then(v=>{t.rate=v;t.rateOn=A.today;done();A.toast('1 '+t.cur+' = RM '+(+v.toPrecision(5)))},()=>{render();A.toast('Could not get the rate. Check your internet or type it in.')})}
@@ -213,7 +234,7 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.id==='xImg'&&t.files[0]){scan(t.files[0]);t.value=''}
   else if(t.id==='xCur'){const cur=t.value,tr=trip();if(cur==='MYR')$('#xRate').value=1;else if(cur===tr.cur)$('#xRate').value=tr.rate||'';else{$('#xRate').value='';fetchRate(cur).then(v=>{if($('#xRate')&&$('#xCur').value===cur){$('#xRate').value=+v.toPrecision(5);prev()}},()=>{})}prev()}
 });
-document.addEventListener('input',e=>{if(/^x(Amt|Rate|Myr)$/.test(e.target.id))prev()});
+document.addEventListener('input',e=>{if(/^x(Amt|Rate|Myr|s_.*)$/.test(e.target.id))prev()});
 window.MDT={render,amounts,calc,findPairs};
 if(!$('#tabTravel').hidden)render();
 })();
