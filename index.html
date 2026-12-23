@@ -451,7 +451,7 @@ const RULES=[
 ['bills',/\btnb\b|tenaga|air selangor|syabas|indah water|\biwk\b|unifi|telekom|maxis|celcom|\bdigi\b|u ?mobile|yes 4g|time dotcom|astro|hotlink|postpaid|prepaid|jompay|cukai|dbkl|mbpj|majlis|sewa|\brent(al)?\b|maintenance|sarawak energy|\bbil\b|\bbill/],
 ['sports',/\bsports?\b|\bgym\b|fitness|badminton|futsal|pickleball|golf|swim|yoga|pilates|decathlon|climb|hobby|hobbies|craft|guitar|piano/],
 ['fun',/\bgsc\b|\btgv\b|cinema|karaoke|\bsteam|playstation|nintendo|xbox|agoda|booking\.com|airbnb|air ?asia|malaysia airlines|\bmas\b|batik air|firefly|klook|trip\.com|traveloka|hotel|resort|genting|lagoon|\bgym\b|fitness|theme park|\bzoo\b|bowling|ticket|concert/],
-['shopping',/shopee|lazada|tiktok|taobao|zalora|uniqlo|h&m|mr\.? ?d\.?i\.?y|ikea|daiso|sephora|padini|nike|adidas|decathlon|harvey norman|senheng|popular|kaison|eco ?shop|shein|temu|parkson|isetan|sogo|cotton on|zara|muji|miniso|brands outlet|book|toys|\bpet\b/],
+['shopping',/pinduoduo|\bpdd\b|shopee|lazada|tiktok|taobao|zalora|uniqlo|h&m|mr\.? ?d\.?i\.?y|ikea|daiso|sephora|padini|nike|adidas|decathlon|harvey norman|senheng|popular|kaison|eco ?shop|shein|temu|parkson|isetan|sogo|cotton on|zara|muji|miniso|brands outlet|book|toys|\bpet\b/],
 ['fees',/insuran|takaful|prudential|\baia\b|great eastern|allianz|etiqa|zurich|finance charge|late (payment )?charge|interest|faedah|annual fee|yuran|service tax|\bsst\b|\bfee\b|\bcaj\b|ptptn|\basb\b|loan|pinjaman/],
 ['transfer',/transfer|duitnow to|\bibg\b|pindahan|send money|kirim/]];
 function categorise(desc,dir,src){
@@ -578,7 +578,7 @@ function render(){
   const rv=new Map();for(const t of S.tx)if(t.dir==='out'&&t.cat==='other'){const k=mkey(t.desc);if(S.rules[k])continue;const o=rv.get(k)||{k,n:t.desc,v:0,c:0};o.v+=t.amt;o.c++;rv.set(k,o)}
   const rl=[...rv.values()].sort((a,b)=>b.v-a.v);
   $('#reviewCard').hidden=!rl.length;$('#hRv').textContent='Needs review ('+rl.length+')';
-  $('#rvList').innerHTML=rl.slice(0,8).map(o=>'<div class="rv"><div class="nm">'+esc(o.n)+'<span class="small muted ct">'+o.c+(o.c>1?' payments':' payment')+' · '+RM(o.v)+'</span><button class="linkbtn" style="color:var(--accent);padding:4px 0" data-see="'+esc(o.k)+'">See these payments</button></div><select data-rv="'+esc(o.k)+'" aria-label="Category for '+esc(o.n)+'"><option value="">Choose category</option>'+CATS.map(([c,n])=>'<option value="'+c+'">'+(c==='other'?'Keep as Other':esc(n))+'</option>').join('')+'</select></div>').join('')+(rl.length>8?'<p class="small muted" style="margin:8px 0 0">'+(rl.length-8)+' more will show after these.</p>':'');
+  $('#rvList').innerHTML=rl.slice(0,8).map(o=>'<div class="rv"><div class="nm">'+esc(o.n)+'<span class="small muted ct">'+o.c+(o.c>1?' payments':' payment')+' · '+RM(o.v)+'</span><button class="linkbtn" style="color:var(--accent);padding:4px 0" data-see="'+esc(o.k)+'">See these payments</button> <button class="linkbtn" style="color:var(--accent);padding:4px 0;margin-left:14px" data-ren="'+esc(o.k)+'">Rename</button></div><select data-rv="'+esc(o.k)+'" aria-label="Category for '+esc(o.n)+'"><option value="">Choose category</option>'+CATS.map(([c,n])=>'<option value="'+c+'">'+(c==='other'?'Keep as Other':esc(n))+'</option>').join('')+'</select></div>').join('')+(rl.length>8?'<p class="small muted" style="margin:8px 0 0">'+(rl.length-8)+' more will show after these.</p>':'');
   // merchants
   const mm=new Map();
   for(const t of sp){const k=MD.merchant(t.desc)||t.desc.toLowerCase();const o=mm.get(k)||{n:t.desc,v:0,c:0};o.v+=t.amt;o.c++;mm.set(k,o)}
@@ -749,10 +749,11 @@ async function addFiles(files){const imgs=[];for(const f of files){const p={name
   pendHtml();for(const p of imgs)await readImage(p)}
 function addTx(rows,src){
   if(S.sample){S.tx=[];S.sample=false}
-  const have=new Set(S.tx.map(t=>[t.date,t.amt,t.dir,t.desc.toLowerCase(),t.src].join('|')));let n=0;
+  const have=new Set(S.tx.map(t=>[t.date,t.amt,t.dir,(t.orig||t.desc).toLowerCase(),t.src].join('|')));let n=0;
   for(const r of rows){const k=[r.date,r.amt,r.dir,r.desc.toLowerCase(),src].join('|');if(have.has(k))continue;
-    const rule=r.dir==='out'&&S.rules[mkey(r.desc)],gv=r.cat&&CATS.find(x=>x[0]===r.cat||x[1].toLowerCase()===String(r.cat).trim().toLowerCase());
-    S.tx.push({id:S.seq++,date:r.date,desc:r.desc,amt:r.amt,dir:r.dir,src,cat:rule||(gv&&gv[0])||MD.categorise(r.desc,r.dir,src)});n++}
+    const ak=mkey(r.desc),al=S.alias&&S.alias[ak],nm=al||r.desc;
+    const rule=r.dir==='out'&&(S.rules[mkey(nm)]||S.rules[ak]),gv=r.cat&&CATS.find(x=>x[0]===r.cat||x[1].toLowerCase()===String(r.cat).trim().toLowerCase());
+    const o={id:S.seq++,date:r.date,desc:nm,amt:r.amt,dir:r.dir,src,cat:rule||(gv&&gv[0])||MD.categorise(nm,r.dir,src)};if(al)o.orig=r.desc;S.tx.push(o);n++}
   return n;
 }
 function editSheet(id){
@@ -761,7 +762,7 @@ function editSheet(id){
   '<div class="field">Category<div class="chips">'+CATS.map(([c,n])=>'<button class="chip" data-setcat="'+c+'" data-id="'+id+'" aria-pressed="'+(t.cat===c)+'">'+esc(n)+'</button>').join('')+'<button class="chip" data-act="newcat" data-id="'+id+'">＋ New category</button></div></div>'+
   '<label class="check"><input type="checkbox" id="applyAll" checked> Do the same for every “'+esc(MD.merchant(t.desc)||t.desc)+'” and remember it</label>'+
   '<p class="small muted" style="margin:0">Top-ups & repayments and Money in are left out of your spending total.</p>'+
-  '<button class="btn" data-del="'+id+'" style="color:var(--warn)">Delete this transaction</button>');
+  '<button class="btn" data-ren="'+esc(mkey(t.desc))+'">Rename this shop</button><button class="btn" data-del="'+id+'" style="color:var(--warn)">Delete this transaction</button>');
 }
 function csv(){const q=s=>'"'+String(s).replace(/"/g,'""')+'"';return'Date,Description,Amount,Direction,Category,Source\n'+S.tx.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date,q(t.desc),t.amt.toFixed(2),t.dir,q(CN[t.cat]||t.cat),q(t.src)].join(',')).join('\n')}
 
@@ -773,6 +774,12 @@ document.addEventListener('click',e=>{
   else if(b.id==='moreBtn'){view.limit+=60;render()}
   else if(b.dataset.cat){view.cat=view.cat===b.dataset.cat?'':b.dataset.cat;view.limit=40;render();if(view.cat)$('#txCard').scrollIntoView({behavior:'smooth'})}
   else if(b.dataset.src){view.src=view.src===b.dataset.src?'':b.dataset.src;view.limit=40;render();if(view.src)$('#txCard').scrollIntoView({behavior:'smooth'})}
+  else if(b.dataset.ren!==undefined){const k=b.dataset.ren,list=S.tx.filter(x=>mkey(x.desc)===k);if(!list.length)return;
+    open(hd('Rename')+'<p class="muted" style="margin:0">Now shown as: <b style="color:var(--ink);overflow-wrap:anywhere">'+esc(list[0].desc)+'</b></p><label class="field">New name<input id="rnName" maxlength="40" placeholder="e.g. Pinduoduo"></label><p class="small muted" style="margin:0">All '+list.length+(list.length>1?' payments':' payment')+' like this get the new name, and so do the same ones in future statements.</p><button class="btn primary" data-act="saveRen" data-x="'+esc(k)+'">Save name</button>')}
+  else if(a==='saveRen'){const k=b.dataset.x,name=$('#rnName').value.trim();if(!name)return toast('Type the new name first.');
+    const nk=mkey(name),auto=MD.categorise(name,'out','');let n=0;
+    for(const x of S.tx)if(mkey(x.desc)===k){x.orig=x.orig||x.desc;x.desc=name;n++;if(x.dir==='out'&&x.cat==='other'&&!S.rules[k]&&auto!=='other')x.cat=auto}
+    S.alias=S.alias||{};S.alias[k]=name;if(S.rules[k])S.rules[nk]=S.rules[k];view.key=null;save();close();render();toast(n+(n>1?' payments':' payment')+' renamed to '+name)}
   else if(b.dataset.see!==undefined){view.key=b.dataset.see;view.mode='all';view.cat=view.src='';view.q='';$('#q').value='';view.limit=200;render();$('#txCard').scrollIntoView({behavior:'smooth'})}
   else if(b.dataset.act==='clearKey'){view.key=null;render()}
   else if(b.classList.contains('trow'))editSheet(+b.dataset.id);
