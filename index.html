@@ -578,7 +578,7 @@ function render(){
   const rv=new Map();for(const t of S.tx)if(t.dir==='out'&&t.cat==='other'){const k=mkey(t.desc);if(S.rules[k])continue;const o=rv.get(k)||{k,n:t.desc,v:0,c:0};o.v+=t.amt;o.c++;rv.set(k,o)}
   const rl=[...rv.values()].sort((a,b)=>b.v-a.v);
   $('#reviewCard').hidden=!rl.length;$('#hRv').textContent='Needs review ('+rl.length+')';
-  $('#rvList').innerHTML=rl.slice(0,8).map(o=>'<div class="rv"><div class="nm">'+esc(o.n)+'<span class="small muted ct">'+o.c+(o.c>1?' payments':' payment')+' · '+RM(o.v)+'</span></div><select data-rv="'+esc(o.k)+'" aria-label="Category for '+esc(o.n)+'"><option value="">Choose category</option>'+CATS.map(([c,n])=>'<option value="'+c+'">'+(c==='other'?'Keep as Other':esc(n))+'</option>').join('')+'</select></div>').join('')+(rl.length>8?'<p class="small muted" style="margin:8px 0 0">'+(rl.length-8)+' more will show after these.</p>':'');
+  $('#rvList').innerHTML=rl.slice(0,8).map(o=>'<div class="rv"><div class="nm">'+esc(o.n)+'<span class="small muted ct">'+o.c+(o.c>1?' payments':' payment')+' · '+RM(o.v)+'</span><button class="linkbtn" style="color:var(--accent);padding:4px 0" data-see="'+esc(o.k)+'">See these payments</button></div><select data-rv="'+esc(o.k)+'" aria-label="Category for '+esc(o.n)+'"><option value="">Choose category</option>'+CATS.map(([c,n])=>'<option value="'+c+'">'+(c==='other'?'Keep as Other':esc(n))+'</option>').join('')+'</select></div>').join('')+(rl.length>8?'<p class="small muted" style="margin:8px 0 0">'+(rl.length-8)+' more will show after these.</p>':'');
   // merchants
   const mm=new Map();
   for(const t of sp){const k=MD.merchant(t.desc)||t.desc.toLowerCase();const o=mm.get(k)||{n:t.desc,v:0,c:0};o.v+=t.amt;o.c++;mm.set(k,o)}
@@ -631,7 +631,7 @@ function chart(sp,all){
 }
 function list(tx){
   const q=view.q.toLowerCase();
-  let rows=tx.filter(t=>(!view.cat||t.cat===view.cat)&&(!view.src||t.src===view.src)&&(!q||t.desc.toLowerCase().includes(q)));
+  let rows=tx.filter(t=>(!view.cat||t.cat===view.cat)&&(!view.src||t.src===view.src)&&(!q||t.desc.toLowerCase().includes(q))&&(!view.key||mkey(t.desc)===view.key));
   rows.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
   const shown=rows.slice(0,view.limit);let h='',last='';
   for(const t of shown){
@@ -639,6 +639,7 @@ function list(tx){
     const off=!counted(t);
     h+='<button class="trow" data-id="'+t.id+'"><span class="nm">'+esc(t.desc)+'</span><span class="am'+(t.dir==='in'?' in':off?' off':'')+'">'+(t.dir==='in'?'+ ':'')+RM(t.amt)+'</span><span class="mt">'+esc(t.src)+' · '+esc(CN[t.cat]||t.cat)+(off&&t.dir==='out'?' · not counted':'')+'</span></button>';
   }
+  if(view.key)h='<div class="dayhd" style="align-items:center"><span>Showing '+rows.length+' payments grouped in Needs review</span><button class="btn" data-act="clearKey" style="min-height:36px;padding:4px 12px">Show all</button></div>'+h;
   $('#txList').innerHTML=h||'<p class="empty">No transactions match. Clear the search or filters to see everything.</p>';
   $('#moreBtn').hidden=rows.length<=view.limit;
   $('#moreBtn').textContent='Show more ('+(rows.length-view.limit)+' left)';
@@ -772,6 +773,8 @@ document.addEventListener('click',e=>{
   else if(b.id==='moreBtn'){view.limit+=60;render()}
   else if(b.dataset.cat){view.cat=view.cat===b.dataset.cat?'':b.dataset.cat;view.limit=40;render();if(view.cat)$('#txCard').scrollIntoView({behavior:'smooth'})}
   else if(b.dataset.src){view.src=view.src===b.dataset.src?'':b.dataset.src;view.limit=40;render();if(view.src)$('#txCard').scrollIntoView({behavior:'smooth'})}
+  else if(b.dataset.see!==undefined){view.key=b.dataset.see;view.mode='all';view.cat=view.src='';view.q='';$('#q').value='';view.limit=200;render();$('#txCard').scrollIntoView({behavior:'smooth'})}
+  else if(b.dataset.act==='clearKey'){view.key=null;render()}
   else if(b.classList.contains('trow'))editSheet(+b.dataset.id);
   else if(b.dataset.setcat){const t=S.tx.find(t=>t.id===+b.dataset.id),c=b.dataset.setcat,k=MD.merchant(t.desc);let n=1;
     if($('#applyAll').checked&&k){n=0;for(const x of S.tx)if(MD.merchant(x.desc)===k&&x.dir===t.dir){x.cat=c;n++}if(t.dir==='out')S.rules[k]=c}else t.cat=c;
