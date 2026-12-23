@@ -207,6 +207,9 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
 .pill.ok{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .pill.rev{border-color:var(--warn);color:var(--warn)}
 div.crow{padding:8px 0}
+.irow{border-bottom:1px solid var(--line);padding:8px 0;display:flex;flex-direction:column;gap:8px}
+.irow input{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;min-height:42px;width:100%;min-width:0}
+.chip.sm{padding:6px 11px;min-height:34px;font-size:13px}
 .fold>summary{display:flex;justify-content:space-between;align-items:center;gap:10px;list-style:none;padding:0;min-height:44px;cursor:pointer}
 .fold>summary::-webkit-details-marker{display:none}
 .fold>summary h2{margin:0 0 2px}
@@ -275,7 +278,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0}
 <button class="btn primary fab" id="fab" data-act="upload">＋ Add statement</button>
 <div class="scrim" id="scrim" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
-<input type="file" id="file" multiple accept=".pdf,.csv,.xlsx,.xls,.txt,application/pdf,text/csv" hidden>
+<input type="file" id="file" multiple accept=".pdf,.csv,.xlsx,.xls,.txt,application/pdf,text/csv,image/*" hidden>
 
 <script id="parser">
 /* Statement parsing. Pure functions, no DOM. */
@@ -364,6 +367,32 @@ function parseLines(lines,opt){
   });
   return finalize(rows,balMode);
 }
+function findDate(s){
+  const re=/(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}|\d{1,2}\s?[A-Za-z]{3,9}\.?,?\s?\d{4}|\d{1,2}\s[A-Za-z]{3,9}\b|\d{1,2}\/\d{1,2})/g;let m;
+  while(m=re.exec(s)){const t=m[1].replace(/(\d)([A-Za-z])/,'$1 $2').replace(/([A-Za-z])\.?,?(\d)/,'$1 $2').replace(/,/,'');const d=takeDate(t);if(d)return{d,i:m.index,len:m[1].length}}
+  return null}
+/* Screenshots of app transaction lists: the date, name and amount are often on different lines. */
+function parseShot(lines,opt){
+  opt=opt||{};const today=opt.today||new Date().toISOString().slice(0,10);
+  const L=lines.map(x=>String(x).replace(/0ct/gi,'Oct').replace(/\s+/g,' ').trim()).filter(Boolean);
+  const same=parseLines(L,opt),ref=refDate(L.join('\n'),today);
+  const GEN=/^(payment|top ?up|refund|repayment|purchase|transaction|paid|success(ful)?|completed|bill repayment)$/i;
+  const info=L.map(s=>{const dt=findDate(s),rest=dt?s.slice(0,dt.i)+' '+s.slice(dt.i+dt.len):s,ms=SKIP.test(s)?[]:monies(rest);
+    return{dt,a:ms.length?ms[ms.length-1]:null,failed:/failed|cancel|gagal|unsuccessful/i.test(s),
+      text:rest.replace(/[-+(]?\s?(RM|MYR)?\s?[-+]?\d[\d,]*\.\d{2}\)?/gi,' ').replace(/\d{1,2}:\d{2}(:\d{2})?\s?([AP]M)?/gi,' ').replace(/failed/gi,' ').replace(/^[\s\-|·,]+|[\s\-|·,]+$/g,'').trim()}});
+  const rows=[];
+  for(let i=0;i<info.length;i++){const a=info[i].a;if(!a)continue;
+    let dj=-1;for(const j of[i,i+1,i+2,i-1,i+3,i-2])if(info[j]&&info[j].dt&&!info[j].used){dj=j;break}
+    if(dj<0)continue;info[dj].used=true;
+    let bad=false;for(let j=Math.min(i,dj);j<=Math.max(i,dj)+1;j++)if(info[j]&&info[j].failed)bad=true;
+    if(bad)continue;
+    let type='',desc='';
+    for(const j of[i,i+1,i-1,dj,i+2]){const o=info[j];if(!o||!o.text||o.text.length<2)continue;if(GEN.test(o.text)){type=type||o.text;continue}if(j!==i&&j!==dj&&o.a)continue;if(!desc)desc=o.text}
+    rows.push({date:iso(info[dj].dt.d,ref),desc:clean((desc||type||'Payment')+(type&&desc&&!/^payment$/i.test(type)?' ('+type+')':'')),amt:a.v,neg:a.neg,plus:a.plus,cr:a.cr,bal:null,forceIn:!a.neg&&/refund|top ?up|repayment|cash ?back/i.test(type)});
+  }
+  const blk=finalize(rows,false);
+  return blk.length>same.length?blk:same;
+}
 function num(v){
   if(typeof v==='number')return{v:Math.abs(v),neg:v<0,cr:false};
   const s=String(v==null?'':v).trim();if(!s)return null;
@@ -439,7 +468,7 @@ function guessSource(name,text){
   const hit=(s,from)=>{for(let i=from;i<SRC.length;i++)if(SRC[i][0].test(s))return SRC[i][1]+(i>=7&&isCard?' card':'')};
   return hit(name,0)||hit(head,0)||hit(text,7)||'My statement';
 }
-return{parseLines,parseTable,parseCsv,categorise,merchant,guessSource,takeDate};
+return{parseLines,parseTable,parseCsv,parseShot,categorise,merchant,guessSource,takeDate};
 })();
 </script>
 
@@ -623,7 +652,7 @@ const hd=t=>'<div class="hd"><h2>'+t+'</h2><button class="x" data-act="close" ar
 function uploadSheet(){
   pending=[];
   open(hd('Add a statement')+
-  '<div class="drop" id="drop"><b>Choose your statement files</b><span class="small muted">PDF, CSV or Excel. Credit card, TnG eWallet, bank or any other. Several at once is fine.</span><button class="btn primary" data-act="pick">Choose files</button></div>'+
+  '<div class="drop" id="drop"><b>Choose statements or screenshots</b><span class="small muted">PDF, CSV, Excel, or screenshots of a transaction list such as SPayLater. Several at once is fine. Pictures are read on your phone, so check what was found.</span><button class="btn primary" data-act="pick">Choose files</button></div>'+
   '<div id="pend"></div>'+
   '<details><summary>No file? Paste the text or type one in</summary><div style="display:flex;flex-direction:column;gap:10px;padding-top:6px">'+
   '<label class="field">Paste transaction lines (each line needs a date and an amount)<textarea id="pasteTxt" rows="4" placeholder="12/12/2026 Shopee order 59.90"></textarea></label>'+
@@ -678,7 +707,22 @@ async function readFile(p,password){
   }
   p.busy=false;pendHtml();
 }
-async function readImage(p){p.busy=false;p.err='Statement screenshots cannot be read here. Type the lines into the paste box below instead.';pendHtml()}
+async function shrink(file){try{const bm=await createImageBitmap(file),k=Math.min(1,2000/Math.max(bm.width,bm.height));if(k===1)return file;
+  const cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);
+  return await new Promise(r=>cv.toBlob(x=>r(x||file),'image/jpeg',.92))}catch(e){return file}}
+async function ocrText(file){
+  if(!window.Tesseract)await loadScript('lib/tesseract/tesseract.min.js');
+  const base=new URL('lib/tesseract/',location.href).href;
+  const w=await Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base});
+  try{const r=await w.recognize(await shrink(file));return r.data.text||''}finally{w.terminate()}}
+async function readImage(p){
+  p.busy=true;p.err=null;pendHtml();
+  try{const text=await ocrText(p.file);p.rows=MD.parseShot(text.split('\n'),{today});
+    p.src=MD.guessSource(p.file.name,text);if(p.src==='My statement')p.src='SPayLater';
+    if(!p.rows.length)p.err='No transactions could be read from this picture. Each row needs to show a date and an amount.';
+  }catch(e){p.err='This picture could not be read. Try a sharper screenshot.'}
+  p.busy=false;pendHtml();
+}
 async function addFiles(files){const imgs=[];for(const f of files){const p={name:f.name,file:f};pending.push(p);if(/^image\//.test(f.type)||/\.(png|jpe?g|webp|heic)$/i.test(f.name)){p.busy=true;imgs.push(p)}else readFile(p)}
   pendHtml();for(const p of imgs)await readImage(p)}
 function addTx(rows,src){
@@ -790,7 +834,7 @@ function setTab(t){try{localStorage.setItem('manaduit.tab',t)}catch(e){}$('#tabS
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
   const f=$('#fab');if(t==='travel'){delete f.dataset.act;f.dataset.t='addexp';f.textContent='＋ Add expense';if(window.MDT)window.MDT.render()}else{delete f.dataset.t;f.dataset.act='upload';f.textContent='＋ Add statement';render()}}
 document.addEventListener('click',e=>{const b=e.target.closest('.tabs button');if(b)setTab(b.dataset.tab)});
-window.MDA={get S(){return S},render:()=>render(),save,open,close,toast,esc,RM,rm,today,hd,loadScript,MN};
+window.MDA={ocr:ocrText,get S(){return S},render:()=>render(),save,open,close,toast,esc,RM,rm,today,hd,loadScript,MN};
 function boot2(){genRec();render();pwLabel();let t='spend';try{t=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}setTab(t)}
 function start(hot){
   if(canLock&&hasLock()){$('#lock').hidden=false;$('#lockPw').focus();

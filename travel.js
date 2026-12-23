@@ -85,9 +85,9 @@ function setSheet(){const t=trip();
   '<div class="row2"><label class="field">Add a friend<input id="sAdd" placeholder="Name"></label><div class="field">&nbsp;<button class="btn" data-t="addperson">Add</button></div></div>'+
   '<button class="btn primary" data-t="saveset">Save</button><button class="btn" data-t="deltrip" style="color:var(--warn)">Delete this trip</button>');
 }
-function expSheet(id){
-  const t=trip(),e=id?t.exp.find(x=>x.id===id):null;
-  ed=e?JSON.parse(JSON.stringify(e)):{id:null,date:A.today,desc:'',amt:'',cur:t.cur,rate:t.rate,myr:null,by:'me',split:null,cat:'food'};
+function expSheet(id,keep){
+  const t=trip();let e=id?t.exp.find(x=>x.id===id):null;
+  if(keep)e=ed.id?ed:null;else ed=e?JSON.parse(JSON.stringify(e)):{id:null,date:A.today,desc:'',amt:'',cur:t.cur,rate:t.rate,myr:null,by:'me',split:null,cat:'food'};
   const sp=ed.split&&ed.split.length?ed.split:ids(t),cl=[...new Set([t.cur,'MYR',ed.cur,...CUR])];
   A.open(A.hd(e?'Edit expense':'Add expense')+
   '<button class="btn" data-t="scan">Scan a receipt or screenshot</button><input type="file" id="xImg" accept="image/*" hidden><div id="xScan" class="small"></div>'+
@@ -167,19 +167,48 @@ function amounts(text){
   for(const o of out.sort((x,y)=>(y.tot-x.tot)||(y.v-x.v))){if(seen.has(o.v))continue;seen.add(o.v);u.push(o)}
   return u.slice(0,6);
 }
-async function shrink(file){try{const bm=await createImageBitmap(file),k=Math.min(1,1800/Math.max(bm.width,bm.height));if(k===1)return file;
-  const cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);
-  return await new Promise(r=>cv.toBlob(b=>r(b||file),'image/jpeg',.92))}catch(e){return file}}
+function pnum(x){const dm=/[.,](\d{1,2})$/.exec(x);return dm?parseFloat(x.slice(0,dm.index).replace(/[.,]/g,'')+'.'+dm[1]):parseFloat(x.replace(/[.,]/g,''))}
+/* Line items, tax and total from receipt text. */
+function receipt(text){
+  const items=[];let total=null,tax=0;const taxNames=[];
+  for(const raw of text.split('\n')){const line=raw.replace(/\s+/g,' ').trim();
+    const m=/^(.*?)[\s:.]*(?:RM|MYR|[¥$฿₩€£])?\s?(-?\d{1,3}(?:[,.]\d{3})+(?:[.,]\d{1,2})?|-?\d+(?:[.,]\d{1,2})?)\s?[A-Z]?$/.exec(line);
+    if(!m)continue;const name=m[1].replace(/[\s:.\-|]+$/,'').trim(),v=pnum(m[2].replace('-',''))*(m[2][0]==='-'?-1:1);
+    if(isNaN(v)||!/[A-Za-z\u00c0-\uffff]{2}/.test(name))continue;
+    if(/sub\s?-?total|小計|小计/i.test(name))continue;
+    if(/tax|sst|gst|vat|service|svc|\bs\.?c\b|charge|cukai|caj|rounding|round|税|サービス|discount|diskaun/i.test(name)&&!/内|incl/i.test(name)){tax+=/discount|diskaun/i.test(name)?-Math.abs(v):v;taxNames.push(name);continue}
+    if(/total|jumlah|合計|合计|amount due|grand|รวม|tổng|nett?\b/i.test(name)){if(total===null||v>total)total=v;continue}
+    if(/cash|change|tunai|baki|card|visa|master|tender|balance|table|pax|invoice|receipt|tel|date|time|内|incl|qty|no\b/i.test(name))continue;
+    if(v>0)items.push({n:name.slice(0,40),p:v});
+  }
+  const sum=items.reduce((a,i)=>a+i.p,0);
+  return{items,total,extra:r2(total!==null?total-sum:tax),taxNames};
+}
+let rc=null;
+function itemsSheet(){
+  const t=trip(),P=ids(t),cur=ed.cur;
+  A.open(A.hd('Split by item')+'<p class="muted" style="margin:0">Tap names off for anyone who did not have that item. Fix any name or price the scan got wrong.</p>'+
+  rc.items.map((it,i)=>'<div class="irow"><div class="row2" style="grid-template-columns:2fr 1fr"><input data-in="'+i+'" aria-label="Item name" value="'+esc(it.n)+'"><input data-ip="'+i+'" id="ip'+i+'" aria-label="Price" inputmode="decimal" value="'+esc(it.p)+'"></div><div class="chips">'+P.map(q=>'<button class="chip sm" data-t="iwho" data-x="'+i+'|'+esc(q)+'" aria-pressed="'+it.who.includes(q)+'">'+esc(nameOf(t,q))+'</button>').join('')+'</div></div>').join('')+
+  '<button class="btn" data-t="iadd">＋ Add an item</button>'+
+  '<label class="field">Tax, service charge and rounding ('+esc(cur)+')<input id="iExtra" inputmode="decimal" value="'+esc(rc.extra)+'"></label><p class="small muted" style="margin:-6px 0 0">'+(rc.taxNames.length?'Found on the receipt: '+esc(rc.taxNames.join(', '))+'. ':rc.total!==null?'Worked out from the receipt total. ':'')+'It is shared in proportion to what each person had.</p>'+
+  '<div id="iSum" class="small" style="font-weight:600"></div><button class="btn primary" data-t="iuse">Use this split</button><button class="btn" data-t="iback">Back</button>');
+  isum();
+}
+function ishares(){const t=trip(),o={};let sum=0;for(const it of rc.items){if(!(it.p>0)||!it.who.length)continue;sum+=it.p;for(const q of it.who)o[q]=(o[q]||0)+it.p/it.who.length}
+  const tot=sum+(+rc.extra||0),f=sum?tot/sum:0;for(const q in o)o[q]=r2(o[q]*f);
+  const d=r2(tot-Object.values(o).reduce((a,b)=>a+b,0)),big=Object.keys(o).sort((a,b)=>o[b]-o[a])[0];if(big&&d)o[big]=r2(o[big]+d);
+  return{o,tot:r2(tot)}}
+function isum(){const el=$('#iSum');if(!el)return;const t=trip(),{o,tot}=ishares();
+  el.innerHTML='Total '+esc(fx(tot,ed.cur))+(rc.total!==null&&Math.abs(tot-rc.total)>0.011?' <span style="color:var(--warn)">(receipt says '+esc(fx(rc.total,ed.cur))+')</span>':'')+'<br>'+Object.keys(o).map(q=>esc(nameOf(t,q))+' '+esc(fx(o[q],ed.cur))).join(' · ')}
+function grab(){if(!$('#xAmt'))return;ed.amt=$('#xAmt').value;ed.cur=$('#xCur').value;ed.desc=$('#xDesc').value;ed.date=$('#xDate').value;ed.by=$('#xBy').value;ed.rate=num($('#xRate').value);const m=$('#xMyr').value.trim();ed.myr=m?num(m):null}
 async function scan(file){
   const box=$('#xScan');box.textContent='Reading the picture on your phone… the first time takes a little longer.';
   try{
-    if(!window.Tesseract)await A.loadScript('lib/tesseract/tesseract.min.js');
-    const base=new URL('lib/tesseract/',location.href).href;
-    const w=await Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base});
-    const r=await w.recognize(await shrink(file));await w.terminate();
-    const c=amounts(r.data.text||'');if(!$('#xScan'))return;
+    const text=await A.ocr(file),c=amounts(text),r=receipt(text);if(!$('#xScan'))return;
     if(!c.length){box.textContent='No amount found in that picture. Type it in below.';return}
-    box.innerHTML='<div class="field">Tap the right amount<div class="chips">'+c.map(o=>'<button class="chip" data-t="pick" data-x="'+o.v+'">'+o.v.toLocaleString('en-MY',{maximumFractionDigits:2})+(o.tot?' (total)':'')+'</button>').join('')+'</div></div>';
+    rc=r.items.length>=2?{items:r.items.map(i=>({n:i.n,p:i.p,who:ids(trip())})),extra:r.extra,total:r.total,taxNames:r.taxNames}:null;
+    box.innerHTML='<div class="field">Tap the right amount<div class="chips">'+c.map(o=>'<button class="chip" data-t="pick" data-x="'+o.v+'">'+o.v.toLocaleString('en-MY',{maximumFractionDigits:2})+(o.tot?' (total)':'')+'</button>').join('')+'</div></div>'+
+      (rc?'<button class="btn primary" data-t="items" style="margin-top:8px;width:100%">Split by item ('+rc.items.length+' items found'+(r.extra?', tax '+r.extra.toLocaleString('en-MY',{maximumFractionDigits:2}):'')+')</button>':'');
     if(!$('#xAmt').value){$('#xAmt').value=c[0].v;prev()}
   }catch(e){if($('#xScan'))box.textContent='The picture could not be read. Type the amount in below.'}
 }
@@ -208,6 +237,14 @@ document.addEventListener('click',e=>{
   else if(a==='pushshare'){if(!needTrip())pushShare(t)}
   else if(a==='scan')$('#xImg').click();
   else if(a==='pick'){$('#xAmt').value=x;prev()}
+  else if(a==='items'){grab();itemsSheet()}
+  else if(a==='iback')expSheet(null,true);
+  else if(a==='iadd'){rc.items.push({n:'Item',p:0,who:ids(t)});itemsSheet()}
+  else if(a==='iwho'){const[i,q]=x.split('|'),it=rc.items[+i],on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);it.who=on?[...it.who,q]:it.who.filter(z=>z!==q);isum()}
+  else if(a==='iuse'){if(rc.items.some(it=>it.p>0&&!it.who.length))return A.toast('One item has nobody chosen. Tap at least one name for it.');
+    const{o,tot}=ishares();if(!tot)return A.toast('Add at least one item with a price.');
+    ed.amt=tot;ed.shares=o;ed.split=Object.keys(o);if(!ed.desc){const f=rc.items.find(it=>it.p>0);ed.desc=f?f.n+(rc.items.length>1?' and more':''):''}
+    expSheet(null,true);A.toast('Split filled in. Check and tap save.')}
   else if(a==='saveexp'){const amt=num($('#xAmt').value),cur=$('#xCur').value,rate=num($('#xRate').value),m=$('#xMyr').value.trim();
     if(!amt)return A.toast('Type the amount first.');
     if(cur!=='MYR'&&!rate&&!m)return A.toast('Set the exchange rate, or type the exact RM amount.');
@@ -235,8 +272,11 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.id==='xImg'&&t.files[0]){scan(t.files[0]);t.value=''}
   else if(t.id==='xCur'){const cur=t.value,tr=trip();if(cur==='MYR')$('#xRate').value=1;else if(cur===tr.cur)$('#xRate').value=tr.rate||'';else{$('#xRate').value='';fetchRate(cur).then(v=>{if($('#xRate')&&$('#xCur').value===cur){$('#xRate').value=+v.toPrecision(5);prev()}},()=>{})}prev()}
 });
-document.addEventListener('input',e=>{if(/^x(Amt|Rate|Myr|s_.*)$/.test(e.target.id))prev()});
+document.addEventListener('input',e=>{const g=e.target;if(/^x(Amt|Rate|Myr|s_.*)$/.test(g.id))prev();
+  else if(g.dataset.in!==undefined&&rc)rc.items[+g.dataset.in].n=g.value;
+  else if(g.dataset.ip!==undefined&&rc){rc.items[+g.dataset.ip].p=num(g.value);isum()}
+  else if(g.id==='iExtra'&&rc){rc.extra=parseFloat(g.value)||0;isum()}});
 document.addEventListener('toggle',e=>{if(e.target.id==='owesBox')openOwes=e.target.open},true);
-window.MDT={render,amounts,calc,findPairs};
+window.MDT={render,amounts,calc,findPairs,receipt};
 if(!$('#tabTravel').hidden)render();
 })();
