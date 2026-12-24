@@ -71,7 +71,7 @@ function render(){
 }
 
 function chooser(){if(needTrip())return;const t=trip();
-  A.open(A.hd('Add expense')+'<p class="muted" style="margin:0">'+esc(t.name)+'</p><button class="btn primary big" data-t="addmanual">Type it in</button><button class="btn primary big" data-t="addscan">Scan a receipt</button><p class="small muted" style="margin:0">Either way you can mark it as shared or only yours.</p>')}
+  A.open(A.hd('Add expense')+'<p class="muted" style="margin:0">'+esc(t.name)+'</p><button class="btn primary big" data-t="addmanual">Type it in</button><button class="btn primary big" data-t="addscan">Scan a receipt</button><p class="small muted" style="margin:0">Either way you can mark it as shared or only yours.</p>',true)}
 function boot(){let st='';try{st=localStorage.getItem('manaduit.start')||''}catch(e){}
   if(location.hash!=='#add'&&st!=='add')return;
   const act=trips().filter(t=>!t.sample&&!t.done);if(!act.length)return; // no trip running: open normally
