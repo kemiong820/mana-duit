@@ -245,7 +245,7 @@ div.crow{padding:8px 0}
     <button class="btn" data-act="newcat">My categories</button>
     <button class="btn" data-act="copy">Copy all as CSV</button>
     <button class="btn" data-act="clear" id="clearBtn">Clear spending data</button><button class="btn" data-act="pw" id="pwBtn">Set password</button>
-    <button class="btn" data-act="linkFile" id="linkBtn" hidden>Choose history file</button><button class="btn" data-act="backup">Download backup</button><button class="btn" data-act="restore">Load backup</button><input type="file" id="histFile" accept=".json,application/json" hidden><p class="small" id="fileStatus"></p><p class="small muted">This app works offline. Statements and receipts are read on this device. Only the exchange-rate lookup uses the internet, and it sends just the currency code. Backups are not password protected, so keep them somewhere safe.</p>
+    <button class="btn" data-act="linkFile" id="linkBtn" hidden>Choose history file</button><button class="btn" data-act="backup">Download backup</button><button class="btn" data-act="restore">Load backup</button><input type="file" id="histFile" accept=".json,application/json" hidden><p class="small" id="fileStatus"></p><p class="small muted">This app works offline. Statements and receipts are read on this device. Only the exchange-rate lookup uses the internet, and it sends just the currency code. Backups are not password protected, so keep them somewhere safe.</p><p class="small muted" id="verLine">Version 15</p>
   </div>
 </div>
 
@@ -262,7 +262,10 @@ div.crow{padding:8px 0}
 .drop.over{border-color:var(--accent);background:var(--track)}
 .field{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
 .field input,.field textarea,.field select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-weight:400;font-size:15px;min-height:44px;width:100%}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.field{min-width:0}
+.field input[type=date],.field input[type=month]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block;text-align:left}
+input::-webkit-date-and-time-value{text-align:left}
 .fileb{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .fileb .fn{font-weight:700;overflow-wrap:anywhere}
 .fileb .err{color:var(--warn);font-weight:600}
