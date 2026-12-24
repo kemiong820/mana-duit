@@ -72,6 +72,7 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
 </style>
 <div id="lock" hidden><form id="lockForm"><div class="mark" style="font-size:30px">Mana Duit<i>?</i></div><label for="lockPw">Enter your password</label><input id="lockPw" type="password" autocomplete="current-password"><p id="lockErr" role="alert"></p><button class="btn primary" type="submit">Unlock</button></form></div>
 <div class="bar"><div class="bar-in"><div class="mark">Mana Duit<i>?</i></div><div class="tabs" role="tablist"><button role="tab" data-tab="spend" aria-selected="true">My spending</button><button role="tab" data-tab="travel" aria-selected="false">Travel</button></div></div></div>
+<div id="safariNote" hidden style="background:var(--pop);color:#13231F;padding:10px 16px;font-weight:600;font-size:14px">You are in Safari. Data saved here does not appear in the Home Screen app. Tap Share, then Add to Home Screen, and use that icon. To bring data across, use Download backup here and Load backup there.</div>
 <div id="tabSpend">
 <header class="hero">
   <div class="hero-in">
@@ -878,7 +879,7 @@ function start(hot){
       unlock($('#lockPw').value).then(d=>{S=Object.assign(S,d);if(!S.tx.length){S.sample=true;S.tx=sample()}$('#lock').hidden=true;$('#lockPw').value='';boot2();afterStart()},()=>{$('#lockErr').textContent='Wrong password. Try again.'})});
     return}
   load(hot);boot2();afterStart()}
-function afterStart(){fileStatus();if(canFS)idb('readonly').then(async h=>{if(!h||!h.queryPermission)return;if(await h.queryPermission({mode:'readwrite'})==='granted')useHandle(h,true);else{pendH=h;fileStatus()}})}
+function afterStart(){if(navigator.standalone===false&&/iPhone|iPad|iPod/.test(navigator.userAgent))$('#safariNote').hidden=false;fileStatus();if(canFS)idb('readonly').then(async h=>{if(!h||!h.queryPermission)return;if(await h.queryPermission({mode:'readwrite'})==='granted')useHandle(h,true);else{pendH=h;fileStatus()}})}
 const H=window.claude&&window.claude.hot;
 if(H&&H.snapshot)H.snapshot(()=>S);
 if(H&&H.ready)H.ready(start);else start(H&&H.data||{});
