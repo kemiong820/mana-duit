@@ -70,6 +70,10 @@ function render(){
   host.innerHTML=h+'</div></main>';
 }
 
+function chooser(){if(needTrip())return;const t=trip();
+  A.open(A.hd('Add expense')+'<p class="muted" style="margin:0">'+esc(t.name)+'</p><button class="btn primary big" data-t="addmanual">Type it in</button><button class="btn primary big" data-t="addscan">Scan a receipt</button><p class="small muted" style="margin:0">Either way you can mark it as shared or only yours.</p>')}
+function boot(){let st='';try{st=localStorage.getItem('manaduit.start')||''}catch(e){}
+  if(location.hash==='#add'||st==='add'){A.setTab('travel');if(!trip().sample)chooser()}}
 function needTrip(){if(trip().sample){tripSheet();A.toast('Start your trip first, then add expenses.');return true}return false}
 function curOpts(sel,list){return list.map(c=>'<option'+(c===sel?' selected':'')+'>'+c+'</option>').join('')}
 function tripSheet(){
@@ -79,11 +83,12 @@ function tripSheet(){
   '<button class="btn" data-t="getrate">Get today\'s rate</button><p class="small muted" style="margin:0">You are counted automatically. Leave the rate empty and the app tries to fetch it.</p>'+
   '<button class="btn primary" data-t="savetrip">Start trip</button>');
 }
+const startPref=()=>{try{return localStorage.getItem('manaduit.start')==='add'}catch(e){return false}};
 function setSheet(){const t=trip();
   A.open(A.hd('Trip settings')+'<label class="field">Trip name<input id="sName" value="'+esc(t.name)+'"></label>'+
   '<div class="field">Friends<div class="chips">'+t.people.map(p=>'<button class="chip" data-t="rmperson" data-x="'+esc(p.id)+'">'+esc(p.name)+' ✕</button>').join('')+'</div></div>'+
   '<div class="row2"><label class="field">Add a friend<input id="sAdd" placeholder="Name"></label><div class="field">&nbsp;<button class="btn" data-t="addperson">Add</button></div></div>'+
-  '<button class="btn primary" data-t="saveset">Save</button><button class="btn" data-t="deltrip" style="color:var(--warn)">Delete this trip</button>');
+  '<label class="check"><input type="checkbox" id="sStart"'+(startPref()?' checked':'')+'> Open the app straight on Add expense</label><button class="btn primary" data-t="saveset">Save</button><button class="btn" data-t="deltrip" style="color:var(--warn)">Delete this trip</button>');
 }
 function expSheet(id,keep){
   const t=trip();let e=id?t.exp.find(x=>x.id===id):null;
@@ -96,7 +101,7 @@ function expSheet(id,keep){
   '<label class="field">What was it?<input id="xDesc" placeholder="e.g. Dinner at night market" value="'+esc(ed.desc)+'"></label>'+
   '<div class="field">Type<div class="chips">'+TC.map(([k,n])=>'<button class="chip" data-t="xcat" data-x="'+k+'" aria-pressed="'+(ed.cat===k)+'">'+n+'</button>').join('')+'</div></div>'+
   '<div class="row2"><label class="field">Date<input id="xDate" type="date" value="'+esc(ed.date)+'"></label><label class="field">Who paid?<select id="xBy">'+ids(t).map(i=>'<option value="'+esc(i)+'"'+(ed.by===i?' selected':'')+'>'+esc(nameOf(t,i))+'</option>').join('')+'</select></label></div>'+
-  '<div class="field">Split between (tap to leave someone out)<div class="chips">'+ids(t).map(i=>'<button class="chip" data-t="xsplit" data-x="'+esc(i)+'" aria-pressed="'+sp.includes(i)+'">'+esc(nameOf(t,i))+'</button>').join('')+'</div></div>'+
+  '<div class="field">Who is this for?<div class="chips"><button class="chip" data-t="xall">Everyone</button><button class="chip" data-t="xme">Only me</button></div></div><div class="field">Or tap names to choose<div class="chips">'+ids(t).map(i=>'<button class="chip" data-t="xsplit" data-x="'+esc(i)+'" aria-pressed="'+sp.includes(i)+'">'+esc(nameOf(t,i))+'</button>').join('')+'</div></div>'+
   '<button class="chip" data-t="xmode" aria-pressed="'+!!ed.shares+'" style="align-self:flex-start">Not equal? Type each person\'s amount</button><div id="xShares"></div>'+
   '<details'+(ed.myr!=null?' open':'')+'><summary>Exchange rate and exact RM amount</summary><div class="row2" style="padding-top:6px"><label class="field">1 unit = RM<input id="xRate" inputmode="decimal" value="'+esc(ed.rate||'')+'"></label><label class="field">Exact RM charged (optional)<input id="xMyr" inputmode="decimal" placeholder="from card statement" value="'+(ed.myr!=null?esc(ed.myr):'')+'"></label></div></details>'+
   '<button class="btn primary" data-t="saveexp">'+(e?'Save changes':'Add expense')+'</button>'+(e?'<button class="btn" data-t="delexp" style="color:var(--warn)">Delete this expense</button>':''));
@@ -218,7 +223,10 @@ document.addEventListener('click',e=>{
   const a=b.dataset.t,x=b.dataset.x,t=trip(),S=A.S,done=()=>{A.save();render()};
   if(a==='newtrip')tripSheet();
   else if(a==='tripset'){if(!needTrip())setSheet()}
-  else if(a==='addexp'){if(!needTrip())expSheet()}
+  else if(a==='addexp')chooser();
+  else if(a==='addmanual')expSheet();
+  else if(a==='addscan'){expSheet();$('#xImg').click()}
+  else if(a==='xall'||a==='xme'){keepShares();document.querySelectorAll('[data-t="xsplit"]').forEach(z=>z.setAttribute('aria-pressed',a==='xall'||z.dataset.x==='me'));sharesUI();prev()}
   else if(a==='editexp'){if(!needTrip())expSheet(x)}
   else if(a==='getrate'){const cur=$('#tCur').value;b.textContent='Getting rate…';fetchRate(cur).then(v=>{$('#tRate').value=+v.toPrecision(5);b.textContent='Get today\'s rate'},()=>{b.textContent='Get today\'s rate';A.toast('Could not get the rate. Check your internet or type it in.')})}
   else if(a==='savetrip'){const name=$('#tName').value.trim()||'My trip',cur=$('#tCur').value,rate=num($('#tRate').value);
@@ -229,7 +237,7 @@ document.addEventListener('click',e=>{
   else if(a==='addperson'){const n=$('#sAdd').value.trim();if(!n)return;t.people.push({id:uid(),name:n.slice(0,30)});t.name=$('#sName').value.trim()||t.name;done();setSheet()}
   else if(a==='rmperson'){if(t.exp.some(z=>z.by===x||(z.split&&z.split.includes(x)))||t.pay.some(z=>z.from===x)||t.exp.some(z=>!z.split))return A.toast('This friend is part of recorded expenses, so cannot be removed.');
     t.people=t.people.filter(p=>p.id!==x);done();setSheet()}
-  else if(a==='saveset'){t.name=$('#sName').value.trim()||t.name;const n=$('#sAdd').value.trim();if(n)t.people.push({id:uid(),name:n.slice(0,30)});A.close();done()}
+  else if(a==='saveset'){try{if($('#sStart').checked)localStorage.setItem('manaduit.start','add');else localStorage.removeItem('manaduit.start')}catch(e){}t.name=$('#sName').value.trim()||t.name;const n=$('#sAdd').value.trim();if(n)t.people.push({id:uid(),name:n.slice(0,30)});A.close();done()}
   else if(a==='deltrip'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete this trip';return}S.trips=trips().filter(z=>z.id!==t.id);S.tripId=null;A.close();done()}
   else if(a==='xcat'){ed.cat=x;document.querySelectorAll('[data-t="xcat"]').forEach(z=>z.setAttribute('aria-pressed',z===b))}
   else if(a==='xsplit'){keepShares();b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');sharesUI();prev()}
@@ -277,6 +285,7 @@ document.addEventListener('input',e=>{const g=e.target;if(/^x(Amt|Rate|Myr|s_.*)
   else if(g.dataset.ip!==undefined&&rc){rc.items[+g.dataset.ip].p=num(g.value);isum()}
   else if(g.id==='iExtra'&&rc){rc.extra=parseFloat(g.value)||0;isum()}});
 document.addEventListener('toggle',e=>{if(e.target.id==='owesBox')openOwes=e.target.open},true);
-window.MDT={render,amounts,calc,findPairs,receipt};
+window.MDT={boot,render,amounts,calc,findPairs,receipt};
 if(!$('#tabTravel').hidden)render();
+if(A.ready)boot();
 })();
