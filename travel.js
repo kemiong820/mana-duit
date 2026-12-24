@@ -43,7 +43,7 @@ function calc(t){
 function render(){
   const t=trip(),c=calc(t),ts=trips(),host=$('#tabTravel');if(!host)return;
   const due=t.people.reduce((s,p)=>s+c.bal[p.id],0),backAll=t.people.reduce((s,p)=>s+c.back[p.id],0);
-  let h='<header class="hero"><div class="hero-in"><div class="top"><div class="months" style="flex-wrap:wrap"><select id="tripSel" aria-label="Trip">'+ts.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===t.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select><button data-t="newtrip" style="padding:0 12px">New trip</button><button data-t="tripset" style="padding:0 12px">Settings</button></div></div>'+
+  let h='<header class="hero"><div class="hero-in"><div class="top"><div class="months" style="flex-wrap:wrap"><select id="tripSel" aria-label="Trip">'+ts.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===t.id?' selected':'')+'>'+esc(x.name)+(x.done?' (finished)':'')+'</option>').join('')+'</select><button data-t="newtrip" style="padding:0 12px">New trip</button><button data-t="tripset" style="padding:0 12px">Settings</button></div></div>'+
     '<div><div class="eyebrow">'+(due>=0?'Friends still owe you':'You owe your friends')+'</div><p class="total"><small>RM</small>'+rm(Math.abs(due))+'</p></div>'+
     '<p class="heroline">Trip total <b>'+RM(c.total)+'</b> · your own share <b>'+RM(c.owes.me)+'</b><br>Paid back so far <b>'+RM(backAll)+'</b></p></div></header><main class="wrap">';
   if(t.sample)h+='<div class="card banner"><p><b>This is a sample trip.</b> <span class="muted">Start your own trip and the sample disappears.</span></p><button class="btn primary" data-t="newtrip">Start a trip</button></div>';
@@ -73,7 +73,11 @@ function render(){
 function chooser(){if(needTrip())return;const t=trip();
   A.open(A.hd('Add expense')+'<p class="muted" style="margin:0">'+esc(t.name)+'</p><button class="btn primary big" data-t="addmanual">Type it in</button><button class="btn primary big" data-t="addscan">Scan a receipt</button><p class="small muted" style="margin:0">Either way you can mark it as shared or only yours.</p>')}
 function boot(){let st='';try{st=localStorage.getItem('manaduit.start')||''}catch(e){}
-  if(location.hash==='#add'||st==='add'){A.setTab('travel');if(!trip().sample)chooser()}}
+  if(location.hash!=='#add'&&st!=='add')return;
+  const act=trips().filter(t=>!t.sample&&!t.done);if(!act.length)return; // no trip running: open normally
+  if(!act.includes(trip()))A.S.tripId=act[act.length-1].id;
+  if(!$('#lock').hidden||!$('#scrim').hidden)return;
+  A.setTab('travel');chooser()}
 function needTrip(){if(trip().sample){tripSheet();A.toast('Start your trip first, then add expenses.');return true}return false}
 function curOpts(sel,list){return list.map(c=>'<option'+(c===sel?' selected':'')+'>'+c+'</option>').join('')}
 function tripSheet(){
@@ -88,7 +92,7 @@ function setSheet(){const t=trip();
   A.open(A.hd('Trip settings')+'<label class="field">Trip name<input id="sName" value="'+esc(t.name)+'"></label>'+
   '<div class="field">Friends<div class="chips">'+t.people.map(p=>'<button class="chip" data-t="rmperson" data-x="'+esc(p.id)+'">'+esc(p.name)+' ✕</button>').join('')+'</div></div>'+
   '<div class="row2"><label class="field">Add a friend<input id="sAdd" placeholder="Name"></label><div class="field">&nbsp;<button class="btn" data-t="addperson">Add</button></div></div>'+
-  '<label class="check"><input type="checkbox" id="sStart"'+(startPref()?' checked':'')+'> Open the app straight on Add expense</label><button class="btn primary" data-t="saveset">Save</button><button class="btn" data-t="deltrip" style="color:var(--warn)">Delete this trip</button>');
+  '<label class="check"><input type="checkbox" id="sDone"'+(t.done?' checked':'')+'> This trip is finished</label><label class="check"><input type="checkbox" id="sStart"'+(startPref()?' checked':'')+'> Open the app straight on Add expense while a trip is running</label><button class="btn primary" data-t="saveset">Save</button><button class="btn" data-t="deltrip" style="color:var(--warn)">Delete this trip</button>');
 }
 function expSheet(id,keep){
   const t=trip();let e=id?t.exp.find(x=>x.id===id):null;
@@ -237,7 +241,7 @@ document.addEventListener('click',e=>{
   else if(a==='addperson'){const n=$('#sAdd').value.trim();if(!n)return;t.people.push({id:uid(),name:n.slice(0,30)});t.name=$('#sName').value.trim()||t.name;done();setSheet()}
   else if(a==='rmperson'){if(t.exp.some(z=>z.by===x||(z.split&&z.split.includes(x)))||t.pay.some(z=>z.from===x)||t.exp.some(z=>!z.split))return A.toast('This friend is part of recorded expenses, so cannot be removed.');
     t.people=t.people.filter(p=>p.id!==x);done();setSheet()}
-  else if(a==='saveset'){try{if($('#sStart').checked)localStorage.setItem('manaduit.start','add');else localStorage.removeItem('manaduit.start')}catch(e){}t.name=$('#sName').value.trim()||t.name;const n=$('#sAdd').value.trim();if(n)t.people.push({id:uid(),name:n.slice(0,30)});A.close();done()}
+  else if(a==='saveset'){t.done=$('#sDone').checked;try{if($('#sStart').checked)localStorage.setItem('manaduit.start','add');else localStorage.removeItem('manaduit.start')}catch(e){}t.name=$('#sName').value.trim()||t.name;const n=$('#sAdd').value.trim();if(n)t.people.push({id:uid(),name:n.slice(0,30)});A.close();done()}
   else if(a==='deltrip'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete this trip';return}S.trips=trips().filter(z=>z.id!==t.id);S.tripId=null;A.close();done()}
   else if(a==='xcat'){ed.cat=x;document.querySelectorAll('[data-t="xcat"]').forEach(z=>z.setAttribute('aria-pressed',z===b))}
   else if(a==='xsplit'){keepShares();b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');sharesUI();prev()}
@@ -287,5 +291,6 @@ document.addEventListener('input',e=>{const g=e.target;if(/^x(Amt|Rate|Myr|s_.*)
 document.addEventListener('toggle',e=>{if(e.target.id==='owesBox')openOwes=e.target.open},true);
 window.MDT={boot,render,amounts,calc,findPairs,receipt};
 if(!$('#tabTravel').hidden)render();
+addEventListener('hashchange',boot);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&A.ready)boot()});
 if(A.ready)boot();
 })();
