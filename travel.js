@@ -14,8 +14,11 @@ function sampleTrip(){return{id:'sample',sample:true,name:'Sample: Tokyo with fr
   people:[{id:'a',name:'Aiman'},{id:'b',name:'Mei Ling'},{id:'c',name:'Raj'}],
   exp:[E('2026-12-01','Airbnb Shinjuku, 4 nights',96000,'stay'),E('2026-12-01','Suica cards top up',8000,'transport'),E('2026-12-02','Ichiran ramen',5200,'food'),E('2026-12-02','teamLab tickets',15200,'fun'),E('2026-12-03','Don Quijote snacks',6400,'shopping',['me','a']),E('2026-12-03','Izakaya dinner',18600,'food',null,'b'),E('2026-12-04','Airport limousine bus',12800,'transport')],
   pay:[{id:'p1',from:'a',amt:500,date:'2026-12-05',note:'DuitNow'}]}}
-function trips(){const s=A.S;if(!s.trips||!s.trips.length){s.trips=[sampleTrip()];s.tripId='sample'}return s.trips}
-function trip(){const ts=trips();return ts.find(t=>t.id===A.S.tripId)||ts[ts.length-1]}
+let ctx='travel'; // 'travel' or 'bills' (everyday split bills with colleagues)
+function allTrips(){const s=A.S;if(!s.trips)s.trips=[];if(!s.trips.some(t=>!t.bills)){s.trips.push(sampleTrip());s.tripId='sample'}return s.trips}
+function trips(){return allTrips().filter(t=>!t.bills)}
+function billsTrip(){const a=allTrips();let b=a.find(t=>t.bills);if(!b){b={id:'bills',bills:true,name:'Split bills',cur:'MYR',rate:1,people:[],exp:[],pay:[]};a.push(b)}return b}
+function trip(){if(ctx==='bills')return billsTrip();const ts=trips();return ts.find(t=>t.id===A.S.tripId)||ts[ts.length-1]}
 const ids=t=>['me',...t.people.map(p=>p.id)];
 const nameOf=(t,id)=>id==='me'?'Me':(t.people.find(p=>p.id===id)||{name:'?'}).name;
 const val=e=>e.myr!=null?e.myr:e.cur==='MYR'?e.amt:e.amt*(e.rate||0);
@@ -41,6 +44,7 @@ function calc(t){
 }
 
 function render(){
+  if(ctx==='bills')return renderBills();
   const t=trip(),c=calc(t),ts=trips(),host=$('#tabTravel');if(!host)return;
   const due=t.people.reduce((s,p)=>s+c.bal[p.id],0),backAll=t.people.reduce((s,p)=>s+c.back[p.id],0);
   let h='<header class="hero"><div class="hero-in"><div class="top"><div class="months" style="flex-wrap:wrap"><select id="tripSel" aria-label="Trip">'+ts.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===t.id?' selected':'')+'>'+esc(x.name)+(x.done?' (finished)':'')+'</option>').join('')+'</select><button data-t="newtrip" style="padding:0 12px">New trip</button><button data-t="tripset" style="padding:0 12px">Settings</button></div></div>'+
@@ -70,8 +74,43 @@ function render(){
   host.innerHTML=h+'</div></main>';
 }
 
+/* Everyday split bills */
+function syncBill(t,e){const S=A.S;S.tx=S.tx.filter(z=>!(z.bill===e.id&&z.auto));if(e.use==='full')return;
+  const my=r2(parts(t,e).me||0);if(my<0.005)return;if(S.sample){S.tx=[];S.sample=false}
+  S.tx.push({id:S.seq++,date:e.date,desc:e.desc+' (my share)',amt:my,dir:'out',src:'Split bill',cat:SMAP[e.cat]||'food',bill:e.id,auto:true})}
+function unsyncBill(e){const S=A.S;S.tx=S.tx.filter(z=>!(z.bill===e.id&&z.auto));for(const z of S.tx)if(z.bill===e.id){delete z.bill;if(z.cat==='moved')z.cat='other'}}
+let bq=[];
+function checkBills(){const t=billsTrip(),S=A.S;if(S.sample||!t.exp.length)return;bq=[];
+  const words=d=>new Set(d.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=4)),taken=new Set();
+  for(const e of t.exp){if(e.txId||e.use==='full')continue;const d0=new Date(e.date+'T00:00:00').getTime(),tot=val(e),ew=words(e.desc);let best=null;
+    for(const z of S.tx){if(z.dir!=='out'||z.auto||z.bill||z.trip||taken.has(z.id)||(e.nomatch||[]).includes(z.id))continue;
+      const dd=Math.abs(new Date(z.date+'T00:00:00').getTime()-d0)/864e5;if(dd>1)continue;
+      const same=Math.abs(z.amt-tot)<=0.05,shop=[...words(z.desc)].some(w=>ew.has(w));
+      if(!(same||(shop&&dd===0)))continue;const sc=(same?0:1)+dd;if(!best||sc<best.sc)best={x:z.id,e:e.id,sc}}
+    if(best){taken.add(best.x);bq.push(best)}}
+  if(bq.length)askBill()}
+function askBill(){const m=bq[0],t=billsTrip(),z=A.S.tx.find(q=>q.id===m.x),e=t.exp.find(q=>q.id===m.e);if(!z||!e){bq.shift();return bq.length?askBill():0}
+  const my=r2(parts(t,e).me||0);
+  A.open(A.hd('Same bill?')+'<p style="margin:0">Your statement shows <b>'+esc(z.desc)+'</b>, '+RM(z.amt)+' on '+day(z.date)+' ('+esc(z.src)+').</p><p style="margin:0">You split <b>'+esc(e.desc)+'</b>, '+RM(val(e))+' on '+day(e.date)+', and your own share was <b>'+RM(my)+'</b>.</p><p class="muted" style="margin:0">Which amount is your real spending?</p>'+
+  '<button class="btn primary big" data-t="buse" data-x="share">Only my share, '+RM(my)+'</button><button class="btn big" data-t="buse" data-x="full">The full '+RM(z.amt)+'</button><button class="btn" data-t="buse" data-x="no">These are different bills</button>',true)}
+function renderBills(){
+  const t=billsTrip(),host=$('#tabBills');if(!host)return;
+  const rows=t.exp.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>{const pt=parts(t,e),who=Object.keys(pt).filter(i=>i!=='me'&&pt[i]>0.004),left=who.filter(i=>!(e.paid&&e.paid[i]));return{e,pt,who,left,due:left.reduce((a,i)=>a+pt[i],0)}});
+  const open=rows.filter(r=>r.left.length),done=rows.filter(r=>!r.left.length),due=open.reduce((a,r)=>a+r.due,0);
+  const per=new Map();for(const r of open)for(const i of r.left)per.set(i,(per.get(i)||0)+r.pt[i]);
+  const card=r=>'<div class="bill"><button class="xrow" data-t="editexp" data-x="'+esc(r.e.id)+'"><span class="nm">'+esc(r.e.desc)+'</span><span class="am">'+RM(val(r.e))+'</span><span class="mt">'+day(r.e.date)+' · your share '+RM(r.pt.me||0)+(r.e.txId?(r.e.use==='full'?' · statement counts in full':' · matched to statement'):'')+'</span></button>'+
+    r.who.map(i=>{const pd=r.e.paid&&r.e.paid[i];return'<div class="orow"><div class="who"><span class="nm">'+esc(nameOf(t,i))+'</span> <span class="muted">'+RM(r.pt[i])+'</span></div><button class="'+(pd?'pill ok':'btn')+'" data-t="bpaid" data-x="'+esc(r.e.id)+'|'+esc(i)+'" style="min-height:38px;padding:6px 14px">'+(pd?'Paid ✓':'Mark paid')+'</button></div>'}).join('')+
+    (r.who.length?'<button class="linkbtn" style="color:var(--accent)" data-t="bcopy" data-x="'+esc(r.e.id)+'">Copy amounts to send</button>':'<p class="small muted" style="margin:6px 0 0">Only you on this bill.</p>')+'</div>';
+  host.innerHTML='<header class="hero"><div class="hero-in"><div><div class="eyebrow">Still to be paid back to you</div><p class="total"><small>RM</small>'+rm(due)+'</p></div><p class="heroline">'+(open.length?'<b>'+open.length+'</b> '+(open.length>1?'bills':'bill')+' waiting · <b>'+per.size+'</b> '+(per.size>1?'people':'person'):'Nobody owes you anything right now')+'</p>'+
+    '<div class="row2"><button class="btn big" data-t="addscan" style="background:var(--pop);border-color:var(--pop);color:#13231F">Scan a receipt</button><button class="btn big" data-t="addmanual" style="background:transparent;color:var(--hero-ink);border-color:#ffffff50">Type it in</button></div></div></header><main class="wrap">'+
+    (!t.exp.length?'<div class="card banner"><p><b>For meals and bills you pay first.</b> <span class="muted">Scan the receipt, choose who had what, and tick people off as they pay you back. Your own share goes into My spending by itself.</span></p></div>':'')+
+    '<div class="grid">'+(per.size?'<section class="card span2"><h2>Who owes you</h2>'+[...per.entries()].sort((a,b)=>b[1]-a[1]).map(([i,v])=>'<div class="orow"><div class="who"><span class="nm">'+esc(nameOf(t,i))+'</span></div><div class="rt"><span class="pill">'+RM(v)+'</span><button class="btn" data-t="bpaidall" data-x="'+esc(i)+'" style="min-height:38px;padding:6px 14px">Paid everything</button></div></div>').join('')+'</section>':'')+
+    (open.length?'<section class="card span2"><h2>Waiting to be paid</h2>'+open.map(card).join('')+'</section>':'')+
+    (done.length?'<details class="card fold span2"><summary><span><h2>Settled</h2><span class="small muted">'+done.length+(done.length>1?' bills':' bill')+'</span></span></summary>'+done.map(card).join('')+'</details>':'')+'</div></main>';
+}
+function show(tab){ctx=tab==='bills'?'bills':'travel';if(tab==='bills'||tab==='travel')render()}
 function chooser(){if(needTrip())return;const t=trip();
-  A.open(A.hd('Add expense')+'<p class="muted" style="margin:0">'+esc(t.name)+'</p><button class="btn primary big" data-t="addmanual">Type it in</button><button class="btn primary big" data-t="addscan">Scan a receipt</button><p class="small muted" style="margin:0">Either way you can mark it as shared or only yours.</p>',true)}
+  A.open(A.hd(t.bills?'Add a bill':'Add expense')+'<p class="muted" style="margin:0">'+esc(t.name)+'</p><button class="btn primary big" data-t="addmanual">Type it in</button><button class="btn primary big" data-t="addscan">Scan a receipt</button><p class="small muted" style="margin:0">'+(t.bills?'Then choose who was there and who had what.':'Either way you can mark it as shared or only yours.')+'</p>',true)}
 function boot(){let st='';try{st=localStorage.getItem('manaduit.start')||''}catch(e){}
   const viaLink=location.hash==='#add'||/[?&]add=1/.test(location.search);
   if(!viaLink&&st!=='add')return;
@@ -98,21 +137,24 @@ function setSheet(){const t=trip();
 function expSheet(id,keep){
   const t=trip();let e=id?t.exp.find(x=>x.id===id):null;
   if(!keep)rc=null;
-  if(keep)e=ed.id?ed:null;else ed=e?JSON.parse(JSON.stringify(e)):{id:null,date:A.today,desc:'',amt:'',cur:t.cur,rate:t.rate,myr:null,by:'me',split:null,cat:'food'};
+  const B=!!t.bills;
+  if(keep)e=ed.id?ed:null;else ed=e?JSON.parse(JSON.stringify(e)):{id:null,date:A.today,desc:'',amt:'',cur:t.cur,rate:t.rate,myr:null,by:'me',split:B?lastGroup(t):null,cat:'food'};
   const sp=ed.split&&ed.split.length?ed.split:ids(t),cl=[...new Set([t.cur,'MYR',ed.cur,...CUR])];
-  A.open(A.hd(e?'Edit expense':'Add expense')+
+  A.open(A.hd(B?(e?'Edit bill':'Add a bill'):e?'Edit expense':'Add expense')+
   '<button class="btn" data-t="scan">Scan a receipt or screenshot</button><input type="file" id="xImg" accept="image/*" hidden><div id="xScan" class="small"></div>'+
   '<div class="row2"><label class="field">Amount<input id="xAmt" inputmode="decimal" placeholder="0" value="'+esc(ed.amt)+'"></label><label class="field">Currency<select id="xCur">'+curOpts(ed.cur,cl)+'</select></label></div>'+
   '<p id="xPrev" class="small muted" style="margin:-4px 0 0;min-height:19px"></p>'+
-  '<label class="field">What was it?<input id="xDesc" placeholder="e.g. Dinner at night market" value="'+esc(ed.desc)+'"></label>'+
+  '<label class="field">'+(B?'Where?':'What was it?')+'<input id="xDesc" placeholder="'+(B?'e.g. Lunch at Dong Feng':'e.g. Dinner at night market')+'" value="'+esc(ed.desc)+'"></label>'+
   '<div class="field">Type<div class="chips">'+TC.map(([k,n])=>'<button class="chip" data-t="xcat" data-x="'+k+'" aria-pressed="'+(ed.cat===k)+'">'+n+'</button>').join('')+'</div></div>'+
-  '<div class="row2"><label class="field">Date<input id="xDate" type="date" value="'+esc(ed.date)+'"></label><label class="field">Who paid?<select id="xBy">'+ids(t).map(i=>'<option value="'+esc(i)+'"'+(ed.by===i?' selected':'')+'>'+esc(nameOf(t,i))+'</option>').join('')+'</select></label></div>'+
-  '<div class="field">Who is this for?<div class="chips"><button class="chip" data-t="xall">Everyone</button><button class="chip" data-t="xme">Only me</button></div></div><div class="field">Or tap names to choose<div class="chips">'+ids(t).map(i=>'<button class="chip" data-t="xsplit" data-x="'+esc(i)+'" aria-pressed="'+sp.includes(i)+'">'+esc(nameOf(t,i))+'</button>').join('')+'</div></div>'+
+  '<div class="row2"><label class="field">Date<input id="xDate" type="date" value="'+esc(ed.date)+'"></label><label class="field"'+(B?' hidden':'')+'>Who paid?<select id="xBy">'+ids(t).map(i=>'<option value="'+esc(i)+'"'+(ed.by===i?' selected':'')+'>'+esc(nameOf(t,i))+'</option>').join('')+'</select></label></div>'+
+  (B?'<div class="field">Who was there? Tap to choose<div class="chips">':'<div class="field">Who is this for?<div class="chips"><button class="chip" data-t="xall">Everyone</button><button class="chip" data-t="xme">Only me</button></div></div><div class="field">Or tap names to choose<div class="chips">')+ids(t).map(i=>'<button class="chip" data-t="xsplit" data-x="'+esc(i)+'" aria-pressed="'+sp.includes(i)+'">'+esc(nameOf(t,i))+'</button>').join('')+'</div></div>'+
+  (B?'<div class="row2" style="grid-template-columns:2fr 1fr"><input id="xNew" class="plain" maxlength="30" placeholder="Add a new name" aria-label="New person"><button class="btn" data-t="xaddp">Add</button></div>':'')+
   '<div class="field">Not an equal split?<div class="chips"><button class="chip" data-t="items">By item: who had what</button><button class="chip" data-t="xmode" aria-pressed="'+!!ed.shares+'">Type each person\'s amount</button></div></div><div id="xShares"></div>'+
   '<details'+(ed.myr!=null?' open':'')+'><summary>Exchange rate and exact RM amount</summary><div class="row2" style="padding-top:6px"><label class="field">1 unit = RM<input id="xRate" inputmode="decimal" value="'+esc(ed.rate||'')+'"></label><label class="field">Exact RM charged (optional)<input id="xMyr" inputmode="decimal" placeholder="from card statement" value="'+(ed.myr!=null?esc(ed.myr):'')+'"></label></div></details>'+
-  '<button class="btn primary" data-t="saveexp">'+(e?'Save changes':'Add expense')+'</button>'+(e?'<button class="btn" data-t="delexp" style="color:var(--warn)">Delete this expense</button>':''));
+  '<button class="btn primary" data-t="saveexp">'+(e?'Save changes':B?'Add bill':'Add expense')+'</button>'+(e?'<button class="btn" data-t="delexp" style="color:var(--warn)">Delete this '+(B?'bill':'expense')+'</button>':''));
   sharesUI();prev();
 }
+const lastGroup=t=>{const l=t.exp[t.exp.length-1],all=ids(t);return l&&l.split?l.split.filter(i=>all.includes(i)):['me']};
 function keepShares(){if(!ed.shares)return;document.querySelectorAll('[data-xs]').forEach(z=>ed.shares[z.dataset.xs]=z.value)}
 function sharesUI(){const box=$('#xShares');if(!box)return;const t=trip();
   if(!ed.shares){box.innerHTML='';return}
@@ -271,13 +313,24 @@ document.addEventListener('click',e=>{
   else if(a==='savetrip'){const name=$('#tName').value.trim()||'My trip',cur=$('#tCur').value,rate=num($('#tRate').value);
     const people=$('#tPeople').value.split(/[,\n]/).map(s=>s.trim()).filter(Boolean).map(n=>({id:uid(),name:n.slice(0,30)}));
     const nt={id:uid(),name:name.slice(0,50),cur,rate:cur==='MYR'?1:rate,rateOn:rate?A.today:'',people,exp:[],pay:[]};
-    S.trips=trips().filter(z=>!z.sample);S.trips.push(nt);S.tripId=nt.id;A.close();done();
+    S.trips=allTrips().filter(z=>!z.sample);S.trips.push(nt);S.tripId=nt.id;A.close();done();
     if(!nt.rate)fetchRate(cur).then(v=>{nt.rate=v;nt.rateOn=A.today;done();A.toast('Rate set: 1 '+cur+' = RM '+(+v.toPrecision(5)))},()=>A.toast('Set the exchange rate before adding expenses.'))}
   else if(a==='addperson'){const n=$('#sAdd').value.trim();if(!n)return;t.people.push({id:uid(),name:n.slice(0,30)});t.name=$('#sName').value.trim()||t.name;done();setSheet()}
   else if(a==='rmperson'){if(t.exp.some(z=>z.by===x||(z.split&&z.split.includes(x)))||t.pay.some(z=>z.from===x)||t.exp.some(z=>!z.split))return A.toast('This friend is part of recorded expenses, so cannot be removed.');
     t.people=t.people.filter(p=>p.id!==x);done();setSheet()}
   else if(a==='saveset'){t.done=$('#sDone').checked;try{if($('#sStart').checked)localStorage.setItem('manaduit.start','add');else localStorage.removeItem('manaduit.start')}catch(e){}t.name=$('#sName').value.trim()||t.name;const n=$('#sAdd').value.trim();if(n)t.people.push({id:uid(),name:n.slice(0,30)});A.close();done()}
-  else if(a==='deltrip'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete this trip';return}S.trips=trips().filter(z=>z.id!==t.id);S.tripId=null;A.close();done()}
+  else if(a==='deltrip'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete this trip';return}S.trips=allTrips().filter(z=>z.id!==t.id);S.tripId=null;A.close();done()}
+  else if(a==='xaddp'){const n=$('#xNew').value.trim();if(!n)return;grab();keepShares();const sel=[...document.querySelectorAll('[data-t="xsplit"][aria-pressed="true"]')].map(z=>z.dataset.x);
+    let pp=t.people.find(q=>q.name.toLowerCase()===n.toLowerCase());if(!pp){pp={id:uid(),name:n.slice(0,30)};t.people.push(pp)}ed.split=[...new Set([...sel,pp.id])];A.save();expSheet(null,true)}
+  else if(a==='bpaid'){const[eid,pid]=x.split('|'),e=t.exp.find(z=>z.id===eid);if(!e)return;e.paid=e.paid||{};if(e.paid[pid])delete e.paid[pid];else e.paid[pid]=A.today;done()}
+  else if(a==='bpaidall'){for(const e of t.exp){const pt=parts(t,e);if(pt[x]>0.004){e.paid=e.paid||{};e.paid[x]=e.paid[x]||A.today}}done();A.toast('Marked as paid')}
+  else if(a==='bcopy'){const e=t.exp.find(z=>z.id===x),pt=parts(t,e);navigator.clipboard.writeText(e.desc+' ('+day(e.date)+'), total '+RM(val(e))+'\n'+Object.keys(pt).filter(i=>i!=='me'&&pt[i]>0.004).map(i=>nameOf(t,i)+': '+RM(pt[i])+(e.paid&&e.paid[i]?' (paid)':'')).join('\n')).then(()=>A.toast('Copied. Paste it into WhatsApp.'),()=>A.toast('Copying was blocked by the browser.'))}
+  else if(a==='buse'){const m=bq.shift();if(m){const tx=A.S.tx.find(z=>z.id===m.x),e=billsTrip().exp.find(z=>z.id===m.e);
+      if(tx&&e){if(x==='share'){tx.cat='moved';tx.bill=e.id;e.txId=tx.id;e.use=null;syncBill(billsTrip(),e)}
+        else if(x==='full'){e.use='full';e.txId=tx.id;tx.bill=e.id;A.S.tx=A.S.tx.filter(z=>!(z.bill===e.id&&z.auto))}
+        else{e.nomatch=(e.nomatch||[]).concat(tx.id)}}
+      A.save()}
+    if(bq.length)askBill();else{A.close();A.render();render()}}
   else if(a==='xcat'){ed.cat=x;document.querySelectorAll('[data-t="xcat"]').forEach(z=>z.setAttribute('aria-pressed',z===b))}
   else if(a==='xsplit'){keepShares();b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');sharesUI();prev()}
   else if(a==='xmode'){ed.shares=ed.shares?null:{};b.setAttribute('aria-pressed',!!ed.shares);sharesUI();prev()}
@@ -302,9 +355,10 @@ document.addEventListener('click',e=>{
     if(!sp.length)return A.toast('Choose at least one person to split between.');
     let shares=null;if(ed.shares){keepShares();shares={};let sum=0;for(const i of sp){shares[i]=num(ed.shares[i]);sum+=shares[i]}
       if(Math.abs(sum-amt)>0.011)return A.toast('The amounts add up to '+r2(sum)+', but the expense is '+amt+'.')}
-    const o={shares,txId:ed.txId||null,id:ed.id||uid(),date:$('#xDate').value||A.today,desc:$('#xDesc').value.trim().slice(0,80)||TCN[ed.cat],amt,cur,rate:cur==='MYR'?1:rate,myr:m?num(m):null,by:$('#xBy').value,split:sp.length===ids(t).length&&!shares?null:sp,cat:ed.cat};
-    const i=t.exp.findIndex(z=>z.id===o.id);if(i>=0)t.exp[i]=o;else t.exp.push(o);A.close();done();A.toast(i>=0?'Expense updated':'Expense added')}
-  else if(a==='delexp'){t.exp=t.exp.filter(z=>z.id!==ed.id);A.close();done();A.toast('Expense deleted')}
+    const o={shares,txId:ed.txId||null,id:ed.id||uid(),date:$('#xDate').value||A.today,desc:$('#xDesc').value.trim().slice(0,80)||TCN[ed.cat],amt,cur,rate:cur==='MYR'?1:rate,myr:m?num(m):null,by:t.bills?'me':$('#xBy').value,split:sp.length===ids(t).length&&!shares&&!t.bills?null:sp,cat:ed.cat};
+    if(t.bills){o.paid=ed.paid||{};o.use=ed.use||null}
+    const i=t.exp.findIndex(z=>z.id===o.id);if(i>=0)t.exp[i]=o;else t.exp.push(o);if(t.bills)syncBill(t,o);A.close();done();A.toast(t.bills?(i>=0?'Bill updated':'Bill added. Your share is in My spending.'):i>=0?'Expense updated':'Expense added');if(t.bills)setTimeout(checkBills,500)}
+  else if(a==='delexp'){if(t.bills)unsyncBill(ed);t.exp=t.exp.filter(z=>z.id!==ed.id);A.close();done();A.toast('Expense deleted')}
   else if(a==='pay'){if(!needTrip())payMsg(t,x)}
   else if(a==='savepay'){const amt=num($('#pAmt').value);if(!amt)return A.toast('Type the amount first.');
     t.pay.push({id:uid(),from:x,amt:amt*(+$('#pDir').value||1),date:$('#pDate').value||A.today,note:$('#pNote').value.trim().slice(0,40)});A.close();done();A.toast('Payment recorded')}
@@ -327,8 +381,8 @@ document.addEventListener('input',e=>{const g=e.target;if(/^x(Amt|Rate|Myr|s_.*)
   else if(g.dataset.ip!==undefined&&rc){rc.items[+g.dataset.ip].p=num(g.value);isum()}
   else if(g.id==='iExtra'&&rc){rc.auto=false;rc.extra=parseFloat(g.value)||0;isum()}});
 document.addEventListener('toggle',e=>{if(e.target.id==='owesBox')openOwes=e.target.open},true);
-window.MDT={boot,render,amounts,calc,findPairs,receipt};
-if(!$('#tabTravel').hidden)render();
+window.MDT={show,checkBills,boot,render,amounts,calc,findPairs,receipt};
+if(!$('#tabTravel').hidden)show('travel');else if($('#tabBills')&&!$('#tabBills').hidden)show('bills');
 addEventListener('hashchange',boot);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&A.ready)boot()});
 if(A.ready)boot();
 })();

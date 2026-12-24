@@ -85,7 +85,7 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
 <div class="pad" id="pad"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="del" aria-label="Delete">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok">OK</button></div>
 <button class="linkbtn" id="useKb" type="button" style="align-self:center">Password has letters? Use keyboard</button>
 <form id="lockForm" hidden><input id="lockPw" type="password" autocomplete="current-password" aria-label="Password"><button class="btn primary" type="submit">Unlock</button></form></div></div>
-<div class="bar"><div class="bar-in"><div class="mark">Mana Duit<i>?</i></div><div class="tabs" role="tablist"><button role="tab" data-tab="spend" aria-selected="true">My spending</button><button role="tab" data-tab="travel" aria-selected="false">Travel</button></div></div></div>
+<div class="bar"><div class="bar-in"><div class="mark">Mana Duit<i>?</i></div><div class="tabs" role="tablist"><button role="tab" data-tab="spend" aria-selected="true">Spending</button><button role="tab" data-tab="bills" aria-selected="false">Bills</button><button role="tab" data-tab="travel" aria-selected="false">Travel</button></div></div></div>
 <div id="safariNote" hidden style="background:var(--pop);color:#13231F;padding:10px 16px;font-weight:600;font-size:14px">You are in Safari. Data saved here does not appear in the Home Screen app. Tap Share, then Add to Home Screen, and use that icon. To bring data across, use Download backup here and Load backup there.</div>
 <div id="tabSpend">
 <header class="hero">
@@ -222,6 +222,8 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
 .pill.ok{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .pill.rev{border-color:var(--warn);color:var(--warn)}
 div.crow{padding:8px 0}
+.bill{border-bottom:2px solid var(--line);padding:6px 0 12px}.bill:last-child{border-bottom:0}.bill .orow{padding:6px 0;border-bottom:0}
+input.plain{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:44px;min-width:0;width:100%}
 .irow{border-bottom:1px solid var(--line);padding:8px 0;display:flex;flex-direction:column;gap:8px}
 .irow input{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;min-height:42px;width:100%;min-width:0}
 .scanres{border:1px solid var(--accent);border-radius:12px;padding:12px;margin-top:8px;display:flex;flex-direction:column;gap:2px}
@@ -252,6 +254,7 @@ div.crow{padding:8px 0}
 </main>
 </div>
 <div id="tabTravel" hidden></div>
+<div id="tabBills" hidden></div>
 <div class="wrap" style="padding-bottom:110px">
   <div class="foot">
     <button class="btn" data-act="budget">Set monthly budget</button>
@@ -260,7 +263,7 @@ div.crow{padding:8px 0}
     <button class="btn" data-act="newcat">My categories</button>
     <button class="btn" data-act="copy">Copy all as CSV</button>
     <button class="btn" data-act="clear" id="clearBtn">Clear spending data</button><button class="btn" data-act="pw" id="pwBtn">Set password</button>
-    <button class="btn" data-act="linkFile" id="linkBtn" hidden>Choose history file</button><button class="btn" data-act="backup">Download backup</button><button class="btn" data-act="restore">Load backup</button><input type="file" id="histFile" accept=".json,application/json" hidden><p class="small" id="fileStatus"></p><p class="small muted">This app works offline. Statements and receipts are read on this device. Only the exchange-rate lookup uses the internet, and it sends just the currency code. Backups are not password protected, so keep them somewhere safe.</p><p class="small muted" id="verLine">Version 18</p>
+    <button class="btn" data-act="linkFile" id="linkBtn" hidden>Choose history file</button><button class="btn" data-act="backup">Download backup</button><button class="btn" data-act="restore">Load backup</button><input type="file" id="histFile" accept=".json,application/json" hidden><p class="small" id="fileStatus"></p><p class="small muted">This app works offline. Statements and receipts are read on this device. Only the exchange-rate lookup uses the internet, and it sends just the currency code. Backups are not password protected, so keep them somewhere safe.</p><p class="small muted" id="verLine">Version 19</p>
   </div>
 </div>
 
@@ -843,10 +846,10 @@ document.addEventListener('click',e=>{
   else if(a==='close')close();
   else if(a==='pick')$('#file').click();
   else if(a==='import'){let n=0,f=0;for(const p of pending)if(p.rows&&p.rows.length){n+=addTx(p.rows,p.src||'My statement');f++}
-    save();close();view.month=null;view.cat=view.src='';render();toast(n?n+' transactions added from '+f+(f>1?' files':' file'):'Nothing new. These transactions were already added.');scrollTo({top:0,behavior:'smooth'})}
+    save();close();view.month=null;view.cat=view.src='';render();toast(n?n+' transactions added from '+f+(f>1?' files':' file'):'Nothing new. These transactions were already added.');if(window.MDT)setTimeout(window.MDT.checkBills,600);scrollTo({top:0,behavior:'smooth'})}
   else if(a==='paste'){const rows=MD.parseLines($('#pasteTxt').value.split(/\r?\n/),{today});
     if(!rows.length)return toast('No lines with a date and an amount found.');
-    const n=addTx(rows,$('#pasteSrc').value.trim()||'Pasted');save();close();view.month=null;render();toast(n+' transactions added')}
+    const n=addTx(rows,$('#pasteSrc').value.trim()||'Pasted');save();close();view.month=null;render();toast(n+' transactions added');if(window.MDT)setTimeout(window.MDT.checkBills,600)}
   else if(a==='manual'){const amt=parseFloat($('#mAmt').value.replace(/[^\d.]/g,'')),desc=$('#mDesc').value.trim(),date=$('#mDate').value;
     if(!amt||!desc||!date)return toast('Fill in the date, amount and what it was.');
     addTx([{date,desc,amt,dir:'out'}],$('#mSrc').value.trim()||'Cash');save();close();view.month=date.slice(0,7);render();toast('Added')}
@@ -886,9 +889,10 @@ function recSheet(){syncCats();const rs=S.rec||[];
   '<p class="small muted" style="margin:0">If this payment also shows in a statement you upload, it would be counted twice. Use this only for payments your statements do not show.</p>')}
 function pwLabel(){$('#pwBtn').textContent=ck?'Password settings':'Set password'}
 let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(ck&&hidAt&&Date.now()-hidAt>120000)location.reload()});
-function setTab(t){try{localStorage.setItem('manaduit.tab',t)}catch(e){}$('#tabSpend').hidden=t!=='spend';$('#tabTravel').hidden=t!=='travel';
+function setTab(t){try{localStorage.setItem('manaduit.tab',t)}catch(e){}$('#tabSpend').hidden=t!=='spend';$('#tabTravel').hidden=t!=='travel';$('#tabBills').hidden=t!=='bills';
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
-  const f=$('#fab');if(t==='travel'){delete f.dataset.act;f.dataset.t='addexp';f.textContent='＋ Add expense';if(window.MDT)window.MDT.render()}else{delete f.dataset.t;f.dataset.act='upload';f.textContent='＋ Add statement';render()}}
+  const f=$('#fab');if(t==='spend'){delete f.dataset.t;f.dataset.act='upload';f.textContent='＋ Add statement';render()}
+  else{delete f.dataset.act;f.dataset.t='addexp';f.textContent=t==='bills'?'＋ Add a bill':'＋ Add expense';if(window.MDT)window.MDT.show(t)}}
 document.addEventListener('click',e=>{const b=e.target.closest('.tabs button');if(b)setTab(b.dataset.tab)});
 window.MDA={ready:false,setTab:t=>setTab(t),ocr:ocrText,get S(){return S},render:()=>render(),save,open,close,toast,esc,RM,rm,today,hd,loadScript,MN};
 function boot2(){genRec();render();pwLabel();let t='spend';try{t=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}setTab(t);window.MDA.ready=true;if(window.MDT&&window.MDT.boot)window.MDT.boot()}
