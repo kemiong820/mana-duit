@@ -260,7 +260,7 @@ div.crow{padding:8px 0}
     <button class="btn" data-act="newcat">My categories</button>
     <button class="btn" data-act="copy">Copy all as CSV</button>
     <button class="btn" data-act="clear" id="clearBtn">Clear spending data</button><button class="btn" data-act="pw" id="pwBtn">Set password</button>
-    <button class="btn" data-act="linkFile" id="linkBtn" hidden>Choose history file</button><button class="btn" data-act="backup">Download backup</button><button class="btn" data-act="restore">Load backup</button><input type="file" id="histFile" accept=".json,application/json" hidden><p class="small" id="fileStatus"></p><p class="small muted">This app works offline. Statements and receipts are read on this device. Only the exchange-rate lookup uses the internet, and it sends just the currency code. Backups are not password protected, so keep them somewhere safe.</p><p class="small muted" id="verLine">Version 17</p>
+    <button class="btn" data-act="linkFile" id="linkBtn" hidden>Choose history file</button><button class="btn" data-act="backup">Download backup</button><button class="btn" data-act="restore">Load backup</button><input type="file" id="histFile" accept=".json,application/json" hidden><p class="small" id="fileStatus"></p><p class="small muted">This app works offline. Statements and receipts are read on this device. Only the exchange-rate lookup uses the internet, and it sends just the currency code. Backups are not password protected, so keep them somewhere safe.</p><p class="small muted" id="verLine">Version 18</p>
   </div>
 </div>
 
@@ -756,7 +756,7 @@ async function ocrText(file){
   if(!window.Tesseract)await loadScript('lib/tesseract/tesseract.min.js');
   const base=new URL('lib/tesseract/',location.href).href;
   const w=await Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base});
-  try{const r=await w.recognize(await shrink(file));return r.data.text||''}finally{w.terminate()}}
+  try{await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});const r=await w.recognize(await shrink(file));return r.data.text||''}finally{w.terminate()}}
 async function readImage(p){
   p.busy=true;p.err=null;pendHtml();
   try{const text=await ocrText(p.file);p.rows=MD.parseShot(text.split('\n'),{today});

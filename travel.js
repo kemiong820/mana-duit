@@ -97,6 +97,7 @@ function setSheet(){const t=trip();
 }
 function expSheet(id,keep){
   const t=trip();let e=id?t.exp.find(x=>x.id===id):null;
+  if(!keep)rc=null;
   if(keep)e=ed.id?ed:null;else ed=e?JSON.parse(JSON.stringify(e)):{id:null,date:A.today,desc:'',amt:'',cur:t.cur,rate:t.rate,myr:null,by:'me',split:null,cat:'food'};
   const sp=ed.split&&ed.split.length?ed.split:ids(t),cl=[...new Set([t.cur,'MYR',ed.cur,...CUR])];
   A.open(A.hd(e?'Edit expense':'Add expense')+
@@ -107,7 +108,7 @@ function expSheet(id,keep){
   '<div class="field">Type<div class="chips">'+TC.map(([k,n])=>'<button class="chip" data-t="xcat" data-x="'+k+'" aria-pressed="'+(ed.cat===k)+'">'+n+'</button>').join('')+'</div></div>'+
   '<div class="row2"><label class="field">Date<input id="xDate" type="date" value="'+esc(ed.date)+'"></label><label class="field">Who paid?<select id="xBy">'+ids(t).map(i=>'<option value="'+esc(i)+'"'+(ed.by===i?' selected':'')+'>'+esc(nameOf(t,i))+'</option>').join('')+'</select></label></div>'+
   '<div class="field">Who is this for?<div class="chips"><button class="chip" data-t="xall">Everyone</button><button class="chip" data-t="xme">Only me</button></div></div><div class="field">Or tap names to choose<div class="chips">'+ids(t).map(i=>'<button class="chip" data-t="xsplit" data-x="'+esc(i)+'" aria-pressed="'+sp.includes(i)+'">'+esc(nameOf(t,i))+'</button>').join('')+'</div></div>'+
-  '<button class="chip" data-t="xmode" aria-pressed="'+!!ed.shares+'" style="align-self:flex-start">Not equal? Type each person\'s amount</button><div id="xShares"></div>'+
+  '<div class="field">Not an equal split?<div class="chips"><button class="chip" data-t="items">By item: who had what</button><button class="chip" data-t="xmode" aria-pressed="'+!!ed.shares+'">Type each person\'s amount</button></div></div><div id="xShares"></div>'+
   '<details'+(ed.myr!=null?' open':'')+'><summary>Exchange rate and exact RM amount</summary><div class="row2" style="padding-top:6px"><label class="field">1 unit = RM<input id="xRate" inputmode="decimal" value="'+esc(ed.rate||'')+'"></label><label class="field">Exact RM charged (optional)<input id="xMyr" inputmode="decimal" placeholder="from card statement" value="'+(ed.myr!=null?esc(ed.myr):'')+'"></label></div></details>'+
   '<button class="btn primary" data-t="saveexp">'+(e?'Save changes':'Add expense')+'</button>'+(e?'<button class="btn" data-t="delexp" style="color:var(--warn)">Delete this expense</button>':''));
   sharesUI();prev();
@@ -222,10 +223,10 @@ function receipt(text,today){
 let rc=null;
 function itemsSheet(){
   const t=trip(),P=ids(t),cur=ed.cur;
-  A.open(A.hd('Split by item')+'<p class="muted" style="margin:0">Tap names off for anyone who did not have that item. Fix any name or price the scan got wrong.</p>'+
-  rc.items.map((it,i)=>'<div class="irow"><div class="row2" style="grid-template-columns:2fr 1fr"><input data-in="'+i+'" aria-label="Item name" value="'+esc(it.n)+'"><input data-ip="'+i+'" id="ip'+i+'" aria-label="Price" inputmode="decimal" value="'+esc(it.p)+'"></div><div class="chips">'+P.map(q=>'<button class="chip sm" data-t="iwho" data-x="'+i+'|'+esc(q)+'" aria-pressed="'+it.who.includes(q)+'">'+esc(nameOf(t,q))+'</button>').join('')+'</div></div>').join('')+
+  A.open(A.hd('Who had what')+'<p class="muted" style="margin:0">'+(rc.manual?'Type each item and its price, then tap names off for anyone who did not have it.':'Tap names off for anyone who did not have that item. Fix any name or price the scan got wrong.')+(rc.total!==null?' Bill total: <b style="color:var(--ink)">'+esc(fx(rc.total,cur))+'</b>.':'')+'</p>'+
+  rc.items.map((it,i)=>'<div class="irow"><div class="row2" style="grid-template-columns:2fr 1fr"><input data-in="'+i+'" aria-label="Item name" placeholder="Item '+(i+1)+'" value="'+esc(it.n)+'"><input data-ip="'+i+'" id="ip'+i+'" aria-label="Price" inputmode="decimal" placeholder="Price" value="'+esc(it.p||'')+'"></div><div class="chips">'+P.map(q=>'<button class="chip sm" data-t="iwho" data-x="'+i+'|'+esc(q)+'" aria-pressed="'+it.who.includes(q)+'">'+esc(nameOf(t,q))+'</button>').join('')+'</div></div>').join('')+
   '<button class="btn" data-t="iadd">＋ Add an item</button>'+
-  '<label class="field">Tax, service charge and rounding ('+esc(cur)+')<input id="iExtra" inputmode="decimal" value="'+esc(rc.extra)+'"></label><p class="small muted" style="margin:-6px 0 0">'+(rc.taxNames.length?'Found on the receipt: '+esc(rc.taxNames.join(', '))+'. ':rc.total!==null?'Worked out from the receipt total. ':'')+'It is shared in proportion to what each person had.</p>'+
+  '<label class="field">Tax, service charge and rounding ('+esc(cur)+')<input id="iExtra" inputmode="decimal" value="'+esc(rc.extra)+'"></label><p class="small muted" style="margin:-6px 0 0">'+(rc.taxNames.length?'Found on the receipt: '+esc(rc.taxNames.join(', '))+'. ':'')+(rc.total!==null?'Worked out for you as the bill total minus the items. ':'')+'It is shared in proportion to what each person had.</p>'+
   '<div id="iSum" class="small" style="font-weight:600"></div><button class="btn primary" data-t="iuse">Use this split</button><button class="btn" data-t="iback">Back</button>');
   isum();
 }
@@ -233,7 +234,9 @@ function ishares(){const t=trip(),o={};let sum=0;for(const it of rc.items){if(!(
   const tot=sum+(+rc.extra||0),f=sum?tot/sum:0;for(const q in o)o[q]=r2(o[q]*f);
   const d=r2(tot-Object.values(o).reduce((a,b)=>a+b,0)),big=Object.keys(o).sort((a,b)=>o[b]-o[a])[0];if(big&&d)o[big]=r2(o[big]+d);
   return{o,tot:r2(tot)}}
-function isum(){const el=$('#iSum');if(!el)return;const t=trip(),{o,tot}=ishares();
+function isum(){const el=$('#iSum');if(!el)return;
+  if(rc.auto&&rc.total!==null){rc.extra=r2(rc.total-rc.items.reduce((a,i)=>a+(i.p>0?i.p:0),0));$('#iExtra').value=rc.extra}
+  const t=trip(),{o,tot}=ishares();
   el.innerHTML='Total '+esc(fx(tot,ed.cur))+(rc.total!==null&&Math.abs(tot-rc.total)>0.011?' <span style="color:var(--warn)">(receipt says '+esc(fx(rc.total,ed.cur))+')</span>':'')+'<br>'+Object.keys(o).map(q=>esc(nameOf(t,q))+' '+esc(fx(o[q],ed.cur))).join(' · ')}
 function grab(){if(!$('#xAmt'))return;ed.amt=$('#xAmt').value;ed.cur=$('#xCur').value;ed.desc=$('#xDesc').value;ed.date=$('#xDate').value;ed.by=$('#xBy').value;ed.rate=num($('#xRate').value);const m=$('#xMyr').value.trim();ed.myr=m?num(m):null}
 async function scan(file){
@@ -245,11 +248,11 @@ async function scan(file){
     if(r.ccy&&[...$('#xCur').options].some(o=>o.value===r.ccy)&&$('#xCur').value!==r.ccy){$('#xCur').value=r.ccy;$('#xRate').value=r.ccy==='MYR'?1:r.ccy===t.cur?(t.rate||''):'';if(r.ccy!=='MYR'&&r.ccy!==t.cur)fetchRate(r.ccy).then(v=>{if($('#xRate')){$('#xRate').value=+v.toPrecision(5);prev()}},()=>{})}
     $('#xAmt').value=tot;if(r.shop&&!$('#xDesc').value)$('#xDesc').value=r.shop;if(r.date)$('#xDate').value=r.date;
     const cur=$('#xCur').value;
-    rc=r.items.length>=2?{items:r.items.map(i=>({n:i.n,p:i.p,who:ids(t)})),extra:r.extra,total:r.total,taxNames:r.taxNames}:null;
+    rc=r.items.length>=1?{items:r.items.map(i=>({n:i.n,p:i.p,who:ids(t)})),extra:r.extra,total:tot,taxNames:r.taxNames}:null;
     box.innerHTML='<div class="scanres"><div class="small muted">Read from the receipt</div><div style="font:800 26px var(--display)">'+esc(fx(tot,cur))+'</div>'+
-      '<div class="small muted">'+(r.shop?esc(r.shop)+' · ':'')+(r.items.length?r.items.length+(r.items.length>1?' items':' item'):'')+(r.extra>0.004?' · service, tax and rounding '+r.extra.toLocaleString('en-MY',{maximumFractionDigits:2}):'')+'</div>'+
-      (rc?'<button class="btn primary" data-t="items" style="width:100%;margin-top:10px">Choose who had what</button><div class="small muted" style="margin-top:6px">Or leave it and everyone below shares it equally.</div>':'')+
-      (c.length?'<details style="margin-top:4px"><summary class="small">Wrong amount? Other numbers found</summary><div class="chips" style="padding-top:6px">'+c.slice(0,5).map(o=>'<button class="chip sm" data-t="pick" data-x="'+o.v+'">'+o.v.toLocaleString('en-MY',{maximumFractionDigits:2})+'</button>').join('')+'</div></details>':'')+'</div>';
+      '<div class="small muted">'+(r.shop?esc(r.shop)+' · ':'')+(r.items.length?r.items.length+(r.items.length>1?' items':' item')+(r.extra>0.004?' · service, tax and rounding '+r.extra.toLocaleString('en-MY',{maximumFractionDigits:2}):''):'items could not be read, you can type them')+'</div>'+
+      '<button class="btn primary" data-t="items" style="width:100%;margin-top:10px">Choose who had what</button><div class="small muted" style="margin-top:6px">Or leave it and everyone below shares it equally.</div>'+
+      (c.length?'<details style="margin-top:4px"><summary class="small">Wrong amount? Other numbers found</summary><div class="chips" style="padding-top:6px">'+c.slice(0,5).map(o=>'<button class="chip sm" data-t="pick" data-x="'+o.v+'">'+o.v.toLocaleString('en-MY',{maximumFractionDigits:2})+'</button>').join('')+'</div></details>':'')+'<details><summary class="small">Show what the phone read</summary><pre style="white-space:pre-wrap;font-size:11px;margin:6px 0 0;max-height:220px;overflow:auto">'+esc(text)+'</pre></details></div>';
     prev();
   }catch(e){if($('#xScan'))box.innerHTML='<p style="margin:8px 0">The picture could not be read. Type the amount in below.</p>'}
 }
@@ -281,13 +284,16 @@ document.addEventListener('click',e=>{
   else if(a==='pushshare'){if(!needTrip())pushShare(t)}
   else if(a==='scan')$('#xImg').click();
   else if(a==='pick'){$('#xAmt').value=x;prev()}
-  else if(a==='items'){grab();itemsSheet()}
+  else if(a==='items'){grab();const all=ids(t),tot=num(ed.amt)||null;
+    if(!rc)rc={items:[{n:'',p:0,who:all},{n:'',p:0,who:all}],extra:0,total:tot,taxNames:[],manual:true};else if(tot)rc.total=tot;
+    rc.auto=rc.total!==null;itemsSheet()}
   else if(a==='iback')expSheet(null,true);
-  else if(a==='iadd'){rc.items.push({n:'Item',p:0,who:ids(t)});itemsSheet()}
+  else if(a==='iadd'){rc.items.push({n:'',p:0,who:ids(t)});itemsSheet()}
   else if(a==='iwho'){const[i,q]=x.split('|'),it=rc.items[+i],on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);it.who=on?[...it.who,q]:it.who.filter(z=>z!==q);isum()}
-  else if(a==='iuse'){if(rc.items.some(it=>it.p>0&&!it.who.length))return A.toast('One item has nobody chosen. Tap at least one name for it.');
+  else if(a==='iuse'){if(rc.extra<-0.011)return A.toast('The items add up to more than the bill total. Check the prices.');
+    if(rc.items.some(it=>it.p>0&&!it.who.length))return A.toast('One item has nobody chosen. Tap at least one name for it.');
     const{o,tot}=ishares();if(!tot)return A.toast('Add at least one item with a price.');
-    ed.amt=tot;ed.shares=o;ed.split=Object.keys(o);if(!ed.desc){const f=rc.items.find(it=>it.p>0);ed.desc=f?f.n+(rc.items.length>1?' and more':''):''}
+    ed.amt=tot;ed.shares=o;ed.split=Object.keys(o);if(!ed.desc){const f=rc.items.find(it=>it.p>0&&it.n);ed.desc=f?f.n+(rc.items.length>1?' and more':''):''}
     expSheet(null,true);A.toast('Split filled in. Check and tap save.')}
   else if(a==='saveexp'){const amt=num($('#xAmt').value),cur=$('#xCur').value,rate=num($('#xRate').value),m=$('#xMyr').value.trim();
     if(!amt)return A.toast('Type the amount first.');
@@ -319,7 +325,7 @@ document.addEventListener('change',e=>{const t=e.target;
 document.addEventListener('input',e=>{const g=e.target;if(/^x(Amt|Rate|Myr|s_.*)$/.test(g.id))prev();
   else if(g.dataset.in!==undefined&&rc)rc.items[+g.dataset.in].n=g.value;
   else if(g.dataset.ip!==undefined&&rc){rc.items[+g.dataset.ip].p=num(g.value);isum()}
-  else if(g.id==='iExtra'&&rc){rc.extra=parseFloat(g.value)||0;isum()}});
+  else if(g.id==='iExtra'&&rc){rc.auto=false;rc.extra=parseFloat(g.value)||0;isum()}});
 document.addEventListener('toggle',e=>{if(e.target.id==='owesBox')openOwes=e.target.open},true);
 window.MDT={boot,render,amounts,calc,findPairs,receipt};
 if(!$('#tabTravel').hidden)render();
