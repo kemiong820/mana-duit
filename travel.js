@@ -145,12 +145,13 @@ function expSheet(id,keep){
   '<div class="row2"><label class="field">Amount<input id="xAmt" inputmode="decimal" placeholder="0" value="'+esc(ed.amt)+'"></label><label class="field">Currency<select id="xCur">'+curOpts(ed.cur,cl)+'</select></label></div>'+
   '<p id="xPrev" class="small muted" style="margin:-4px 0 0;min-height:19px"></p>'+
   '<label class="field">'+(B?'Where?':'What was it?')+'<input id="xDesc" placeholder="'+(B?'e.g. Lunch at Dong Feng':'e.g. Dinner at night market')+'" value="'+esc(ed.desc)+'"></label>'+
-  '<div class="field">Type<div class="chips">'+TC.map(([k,n])=>'<button class="chip" data-t="xcat" data-x="'+k+'" aria-pressed="'+(ed.cat===k)+'">'+n+'</button>').join('')+'</div></div>'+
-  '<div class="row2"><label class="field">Date<input id="xDate" type="date" value="'+esc(ed.date)+'"></label><label class="field"'+(B?' hidden':'')+'>Who paid?<select id="xBy">'+ids(t).map(i=>'<option value="'+esc(i)+'"'+(ed.by===i?' selected':'')+'>'+esc(nameOf(t,i))+'</option>').join('')+'</select></label></div>'+
   (B?'<div class="field">Who was there? Tap to choose<div class="chips">':'<div class="field">Who is this for?<div class="chips"><button class="chip" data-t="xall">Everyone</button><button class="chip" data-t="xme">Only me</button></div></div><div class="field">Or tap names to choose<div class="chips">')+ids(t).map(i=>'<button class="chip" data-t="xsplit" data-x="'+esc(i)+'" aria-pressed="'+sp.includes(i)+'">'+esc(nameOf(t,i))+'</button>').join('')+'</div></div>'+
   (B?'<div class="row2" style="grid-template-columns:2fr 1fr"><input id="xNew" class="plain" maxlength="30" placeholder="Add a new name" aria-label="New person"><button class="btn" data-t="xaddp">Add</button></div>':'')+
   '<div class="field">Not an equal split?<div class="chips"><button class="chip" data-t="items">By item: who had what</button><button class="chip" data-t="xmode" aria-pressed="'+!!ed.shares+'">Type each person\'s amount</button></div></div><div id="xShares"></div>'+
-  '<details'+(ed.myr!=null?' open':'')+'><summary>Exchange rate and exact RM amount</summary><div class="row2" style="padding-top:6px"><label class="field">1 unit = RM<input id="xRate" inputmode="decimal" value="'+esc(ed.rate||'')+'"></label><label class="field">Exact RM charged (optional)<input id="xMyr" inputmode="decimal" placeholder="from card statement" value="'+(ed.myr!=null?esc(ed.myr):'')+'"></label></div></details>'+
+  '<details'+(ed.myr!=null?' open':'')+'><summary>More details · '+esc(TCN[ed.cat]||'')+' · '+day(ed.date)+'</summary><div style="display:flex;flex-direction:column;gap:12px;padding-top:6px">'+
+  '<div class="field">Type<div class="chips">'+TC.map(([k,n])=>'<button class="chip" data-t="xcat" data-x="'+k+'" aria-pressed="'+(ed.cat===k)+'">'+n+'</button>').join('')+'</div></div>'+
+  '<div class="row2"><label class="field">Date<input id="xDate" type="date" value="'+esc(ed.date)+'"></label><label class="field"'+(B?' hidden':'')+'>Who paid?<select id="xBy">'+ids(t).map(i=>'<option value="'+esc(i)+'"'+(ed.by===i?' selected':'')+'>'+esc(nameOf(t,i))+'</option>').join('')+'</select></label></div>'+
+  '<div class="row2"><label class="field">1 unit = RM<input id="xRate" inputmode="decimal" value="'+esc(ed.rate||'')+'"></label><label class="field">Exact RM charged (optional)<input id="xMyr" inputmode="decimal" placeholder="from card statement" value="'+(ed.myr!=null?esc(ed.myr):'')+'"></label></div></div></details>'+
   '<button class="btn primary" data-t="saveexp">'+(e?'Save changes':B?'Add bill':'Add expense')+'</button>'+(e?'<button class="btn" data-t="delexp" style="color:var(--warn)">Delete this '+(B?'bill':'expense')+'</button>':''));
   sharesUI();prev();
 }
@@ -319,7 +320,7 @@ document.addEventListener('click',e=>{
   else if(a==='rmperson'){if(t.exp.some(z=>z.by===x||(z.split&&z.split.includes(x)))||t.pay.some(z=>z.from===x)||t.exp.some(z=>!z.split))return A.toast('This friend is part of recorded expenses, so cannot be removed.');
     t.people=t.people.filter(p=>p.id!==x);done();setSheet()}
   else if(a==='saveset'){t.done=$('#sDone').checked;try{if($('#sStart').checked)localStorage.setItem('manaduit.start','add');else localStorage.removeItem('manaduit.start')}catch(e){}t.name=$('#sName').value.trim()||t.name;const n=$('#sAdd').value.trim();if(n)t.people.push({id:uid(),name:n.slice(0,30)});A.close();done()}
-  else if(a==='deltrip'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete this trip';return}S.trips=allTrips().filter(z=>z.id!==t.id);S.tripId=null;A.close();done()}
+  else if(a==='deltrip'){const u=A.mark();S.trips=allTrips().filter(z=>z.id!==t.id);S.tripId=null;A.close();done();A.toast('Trip deleted',u)}
   else if(a==='xaddp'){const n=$('#xNew').value.trim();if(!n)return;grab();keepShares();const sel=[...document.querySelectorAll('[data-t="xsplit"][aria-pressed="true"]')].map(z=>z.dataset.x);
     let pp=t.people.find(q=>q.name.toLowerCase()===n.toLowerCase());if(!pp){pp={id:uid(),name:n.slice(0,30)};t.people.push(pp)}ed.split=[...new Set([...sel,pp.id])];A.save();expSheet(null,true)}
   else if(a==='bpaid'){const[eid,pid]=x.split('|'),e=t.exp.find(z=>z.id===eid);if(!e)return;e.paid=e.paid||{};if(e.paid[pid])delete e.paid[pid];else e.paid[pid]=A.today;done()}
@@ -360,11 +361,11 @@ document.addEventListener('click',e=>{
     const i=t.exp.findIndex(z=>z.id===o.id),dup=i<0&&t.exp.find(z=>z.date===o.date&&z.cur===o.cur&&Math.abs(z.amt-o.amt)<0.005);
     if(dup&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Add it anyway';return A.toast('You already added '+dup.desc+' for the same amount on this date.')}
     if(i>=0)t.exp[i]=o;else t.exp.push(o);if(t.bills)syncBill(t,o);A.close();done();A.toast(t.bills?(i>=0?'Bill updated':'Bill added. Your share is in My spending.'):i>=0?'Expense updated':'Expense added');if(t.bills)setTimeout(checkBills,500)}
-  else if(a==='delexp'){if(t.bills)unsyncBill(ed);t.exp=t.exp.filter(z=>z.id!==ed.id);A.close();done();A.toast('Expense deleted')}
+  else if(a==='delexp'){const u=A.mark();if(t.bills)unsyncBill(ed);t.exp=t.exp.filter(z=>z.id!==ed.id);A.close();done();A.toast(t.bills?'Bill deleted':'Expense deleted',u)}
   else if(a==='pay'){if(!needTrip())payMsg(t,x)}
   else if(a==='savepay'){const amt=num($('#pAmt').value);if(!amt)return A.toast('Type the amount first.');
     t.pay.push({id:uid(),from:x,amt:amt*(+$('#pDir').value||1),date:$('#pDate').value||A.today,note:$('#pNote').value.trim().slice(0,40)});A.close();done();A.toast('Payment recorded')}
-  else if(a==='delpay'){if(needTrip())return;t.pay=t.pay.filter(z=>z.id!==x);done()}
+  else if(a==='delpay'){if(needTrip())return;const u=A.mark();t.pay=t.pay.filter(z=>z.id!==x);done();A.toast('Payment removed',u)}
   else if(a==='copysum'){navigator.clipboard.writeText(summary(t)).then(()=>A.toast('Copied. Paste it into WhatsApp.'),()=>A.toast('Copying was blocked by the browser.'))}
   else if(a==='liverate'){if(needTrip())return;b.textContent='Getting rate…';fetchRate(t.cur).then(v=>{t.rate=v;t.rateOn=A.today;done();A.toast('1 '+t.cur+' = RM '+(+v.toPrecision(5)))},()=>{render();A.toast('Could not get the rate. Check your internet or type it in.')})}
   else if(a==='typerate'){if(needTrip())return;A.open(A.hd('Exchange rate')+'<label class="field">1 '+esc(t.cur)+' = RM<input id="rRate" inputmode="decimal" value="'+esc(t.rate||'')+'"></label><p class="small muted" style="margin:0">Use the rate your card or money changer really gave you.</p><button class="btn primary" data-t="saverate">Save rate</button>')}
