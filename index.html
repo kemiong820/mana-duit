@@ -263,7 +263,7 @@ input.plain{border:1px solid var(--line);background:var(--bg);border-radius:10px
 <div id="tabTravel" hidden></div>
 <div id="tabBills" hidden></div>
 <div class="wrap" style="padding-bottom:110px">
-  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 29</p></div>
+  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 30</p></div>
 </div>
 <div id="setPanel" class="scrim" hidden><div class="sheet">
   <div class="hd"><h2>Settings</h2><button class="x" id="setClose" aria-label="Close">✕</button></div>
@@ -318,7 +318,7 @@ var MD=(function(){
 const MONRE=/^(jan(uary|uari)?|feb(ruary|ruari)?|mar(ch)?|mac|apr(il)?|may|mei|june?|july?|julai|aug(ust)?|ogos?|sep(t|tember)?|o[ck]t(ober)?|nov(ember)?|dec(ember)?|dis(ember)?)$/i;
 const MON={jan:1,feb:2,mar:3,mac:3,apr:4,may:5,mei:5,jun:6,jul:7,aug:8,ogo:8,sep:9,oct:10,okt:10,nov:11,dec:12,dis:12};
 const TIME=/^\s*,?\s*\d{1,2}:\d{2}(:\d{2})?\s?([AP]M\b)?/i;
-const SKIP=/\b(previous balance|opening balance|closing balance|ending balance|balance b\/f|balance c\/f|baki (terdahulu|akhir|awal|lepas)|sub ?total|grand total|total (amount|due|debit|credit|balance|spend|payment)|jumlah (besar|baki|bayaran)|minimum payment|bayaran minimum|credit limit|had kredit|statement date|payment due|failed|cancelled|canceled|gagal|unsuccessful|pending)\b|^total\b|^jumlah\b/i;
+const SKIP=/\b(previous balance|opening balance|closing balance|ending balance|balance b\/f|balance c\/f|baki (terdahulu|akhir|awal|lepas)|sub ?total|grand total|total (amount|due|debit|credit|balance|spend|payment)|jumlah (besar|baki|bayaran)|minimum payment|bayaran minimum|credit limit|had kredit|statement date|payment due|failed|cancelled|canceled|gagal|unsuccessful|pending)\b|^total\s*(?::|rm\b|myr\b|[\d(-]|$)|^jumlah\s*(?::|rm\b|myr\b|[\d(-]|$)/i;
 const INWORDS=/reload|receive|refund|cash ?back|reversal|daily earning|rebate|salary|gaji|transfer from|duitnow from|money in|interest earned|rewards? (redeem|redemption|credit|payout)|cash reward/i;
 
 function yr(s){const n=+s;return s.length===2?2000+n:n}
@@ -340,7 +340,7 @@ function monies(s){
   while(m=re.exec(s)){
     const i=m.index,e=i+m[0].length,pre=s.slice(Math.max(0,i-8),i),post=s.slice(e,e+4);
     if(/[\d.,\/:]$/.test(pre)||/^[%\/:]/.test(post)||/^[.,]\d/.test(post))continue;
-    const neg=/[-(]\s?(?:RM|MYR)?\s?$/i.test(pre)||/^-(?!\d)/.test(post)||/^\)/.test(post);
+    const neg=(/[-(]\s?(?:RM|MYR)?\s?$/i.test(pre)&&!/[A-Za-z0-9)]\s+-\s+$/.test(pre))||/^-(?!\d)/.test(post)||/^\)/.test(post);
     const plus=/\+\s?(?:RM|MYR)?\s?$/i.test(pre)||/^\+/.test(post);
     const cr=/^\s?CR\b/i.test(post),dr=/^\s?DR\b/i.test(post);
     const pm=/[-+(]?\s?(?:RM|MYR)?\s?[-+(]?$/i.exec(s.slice(0,i));
@@ -381,7 +381,7 @@ function finalize(rows,balMode,table,open0){
     if(asc>=desc&&asc>=(n-1)*0.5){{const r=rows[0];if(r&&!r.dir&&open0!=null&&r.bal!=null){const d=r.bal-open0;if(near(Math.abs(d),r.amt))r.dir=d>0?'in':'out'}}for(let i=1;i<n;i++){const r=rows[i],p=rows[i-1];if(r.dir||r.bal==null||p.bal==null)continue;const d=r.bal-p.bal;if(near(Math.abs(d),r.amt))r.dir=d>0?'in':'out'}}
     else if(desc>=(n-1)*0.5){{const r=rows[n-1];if(r&&!r.dir&&open0!=null&&r.bal!=null){const d=r.bal-open0;if(near(Math.abs(d),r.amt))r.dir=d>0?'in':'out'}}for(let i=0;i<n-1;i++){const r=rows[i],p=rows[i+1];if(r.dir||r.bal==null||p.bal==null)continue;const d=r.bal-p.bal;if(near(Math.abs(d),r.amt))r.dir=d>0?'in':'out'}}
   }
-  return rows.filter(r=>r.amt>0&&r.date).map(r=>({date:r.date,desc:r.desc,amt:Math.round(r.amt*100)/100,dir:r.dir||(INWORDS.test(r.desc)?'in':'out'),cat:r.cat||'',sg:r.sg||''}));
+  return rows.filter(r=>r.amt>0&&r.date).map(r=>({date:r.date,desc:r.desc,amt:Math.round(r.amt*100)/100,dir:r.dir||(INWORDS.test(r.desc)&&!/hotlink|celcom|\bdigi\b|maxis|prepaid|u ?mobile|\bxox\b|tune ?talk|redone|yoodo|unifi|salary advance to|gaji (pembantu|pekerja)/i.test(r.desc)?'in':'out'),cat:r.cat||'',sg:r.sg||''}));
 }
 function parseLines(lines,opt){
   opt=opt||{};const today=opt.today||new Date().toISOString().slice(0,10);
@@ -395,7 +395,7 @@ function parseLines(lines,opt){
     const d2=takeDate(rest);if(d2)rest=rest.slice(d2.len).replace(TIME,'').trim();
     if(SKIP.test(rest))continue;
     let ms=monies(rest);
-    if(!ms.length&&opt.loose){const w=/(?:^|\s)(-?)\s?(?:RM|MYR)?\s?(\d{1,3}(?:,\d{3})+|\d{1,6})\s*$/i.exec(rest);if(w&&w.index>0)ms=[{v:+w[2].replace(/,/g,''),start:w.index,neg:!!w[1],plus:false,cr:false}]}
+    if(!ms.length&&opt.loose){const w=/(?:^|\s)([-+]?)\s?(?:RM|MYR)?\s?(\d{1,3}(?:,\d{3})+|\d{1,6})\s*$/i.exec(rest);if(w&&w.index>0)ms=[{v:+w[2].replace(/,/g,''),start:w.index,neg:w[1]==='-',plus:w[1]==='+',cr:false}]}
     if(!ms.length){if(opt.miss)opt.miss.push(s);continue}
     cand.push({d,rest,ms});
   }
@@ -448,7 +448,7 @@ function parseTable(rows,opt){
     const r=rows[i].map(x=>x.toLowerCase());
     const f=re=>r.findIndex(x=>re.test(x));
     const di=f(/date|tarikh/),AM=x=>/amount|amaun|debit|withdraw|keluar|spent|jumlah|nilai/.test(x)&&!/date|tarikh|balance|baki|foreign|asing|debit\s?\/\s?credit|dr\s?\/\s?cr/.test(x)&&!(/credit|kredit|deposit|masuk/.test(x)&&!/debit/.test(x));let ai=r.findIndex(x=>AM(x)&&/\b(myr|rm)\b/.test(x));if(ai<0)ai=r.findIndex(AM);
-    if(di>=0&&ai>=0&&di!==ai){
+    if(di>=0&&ai>=0&&di!==ai&&!r.some(x=>takeDate(x.trim())||/^[\d,]+\.\d{2}$/.test(x.trim()))){
       hi=i;c={date:di,amt:ai,credit:r.findIndex((x,j)=>j!==ai&&/credit|kredit|deposit|masuk|money in/.test(x)),type:f(/type|jenis/),drcr:r.findIndex(x=>/^(dr\s?\/\s?cr|cr\s?\/\s?dr|debit\s?\/\s?credit|(transaction |txn |trans )?type|jenis( transaksi)?)$/.test(x.trim())),outCol:/debit|withdraw|keluar/.test(r[ai])&&!/credit|kredit/.test(r[ai]),bal:f(/balance|baki/),cat:f(/categor|kategori/)};
       c.desc=f(/desc|merchant|butiran|keterangan|particular|payee/);if(c.desc<0)c.desc=f(/detail|name|remark|reference|rujukan/);
     }
@@ -485,19 +485,19 @@ function parseCsv(t){
 const RULES=[
 ['moved',/(tng|touch\s?.?n\s?.?go|e-?wallet|grabpay|shopeepay|boost|bigpay|setel).{0,24}(reload|top.?up)|(reload|top.?up).{0,24}(tng|touch|wallet|grabpay|shopeepay)|^reload\b|go\+|card payment|credit card (pmt|payment)|cc payment|payment.{0,6}thank|bayaran.{0,6}terima/],
 ['subs',/netflix|spotify|youtube|disney|apple\.com|itunes|icloud|google (one|play|storage)|google\s?\*|chatgpt|openai|claude|anthropic|canva|microsoft|adobe|\bviu\b|iqiyi|prime video|amazon prime|patreon|dropbox|notion|linkedin|duolingo/],
-['food',/grab\s?\*?\s?food|foodpanda|shopee\s?food|\bmcd|mcdonald|\bkfc\b|starbucks|\bzus\b|tealive|chagee|coffee|kopi|cafe|café|restoran|restaurant|mamak|nasi|pizza|domino|sushi|secret recipe|oldtown|texas chicken|marrybrown|subway|burger|bakery|mixue|nando|haidilao|\bbbq\b|dim sum|warung|kedai makan|food|makan|ramen|noodle|\bmee\b|bubble tea|llao|baskin|dunkin|a&w|ayam|chicken|steak|bistro|eatery|dessert|\btea\b|kitchen|dapur|roti|kuey/],
+['food',/lunch|dinner|breakfast|brunch|supper|makan|minum|teh\b|\bmee\b|\bmi\b|roti|durian|bubble tea|boba|snack|kuih|grab\s?\*?\s?food|foodpanda|shopee\s?food|\bmcd|mcdonald|\bkfc\b|starbucks|\bzus\b|tealive|chagee|coffee|kopi|cafe|café|restoran|restaurant|mamak|nasi|pizza|domino|sushi|secret recipe|oldtown|texas chicken|marrybrown|subway|burger|bakery|mixue|nando|haidilao|\bbbq\b|dim sum|warung|kedai makan|food|makan|ramen|noodle|\bmee\b|bubble tea|llao|baskin|dunkin|a&w|ayam|chicken|steak|bistro|eatery|dessert|\btea\b|kitchen|dapur|roti|kuey/],
 ['groceries',/aeon(?! credit)|lotus|tesco|jaya grocer|village grocer|mydin|giant|econsave|99 ?speed|speedmart|kk ?super|7-?\s?eleven|family ?mart|\bnsk\b|hero market|cold storage|mercato|pasar|supermarket|hypermarket|grocer|\bmart\b|lulu|bataras/],
-['health',/guardian|watsons?|caring|farmasi|pharmacy|klinik|clinic|hospital|dental|pergigian|medical|alpro|optical|optometr|specialist/],
-['transport',/\bgrab|petronas|petron|\bshell\b|caltex|\bbhp\b|setel|toll|\btol\b|\bplus\b|rfid|parking|parkir|\bpark\b|\blrt\b|\bmrt\b|rapid|\bktm\b|maxim|indrive|\bjpj\b|car wash|tyre|lebuhraya|smart ?tag|paydirect|\bets\b|\bbus\b|easybook|socar|gocar|petrol|myeg/],
+['health',/haircut|hair cut|salon|barber|gunting rambut|guardian|watsons?|caring|farmasi|pharmacy|klinik|clinic|hospital|dental|pergigian|medical|alpro|optical|optometr|specialist/],
+['transport',/taxi|\bcab\b|e-?hailing|\bfuel\b|petrol|minyak kereta|\bgrab|petronas|petron|\bshell\b|caltex|\bbhp\b|setel|toll|\btol\b|\bplus\b|rfid|parking|parkir|\bpark\b|\blrt\b|\bmrt\b|rapid|\bktm\b|maxim|indrive|\bjpj\b|car wash|tyre|lebuhraya|smart ?tag|paydirect|\bets\b|\bbus\b|easybook|socar|gocar|petrol|myeg/],
 ['bills',/\btnb\b|tenaga|air selangor|syabas|indah water|\biwk\b|unifi|telekom|maxis|celcom|\bdigi\b|u ?mobile|yes 4g|time dotcom|astro|hotlink|postpaid|prepaid|jompay|cukai|dbkl|mbpj|majlis|sewa|\brent(al)?\b|maintenance|sarawak energy|\bbil\b|\bbill/],
 ['sports',/\bsports?\b|\bgym\b|fitness|badminton|futsal|pickleball|golf|swim|yoga|pilates|decathlon|climb|hobby|hobbies|craft|guitar|piano/],
-['fun',/\bgsc\b|\btgv\b|cinema|karaoke|\bsteam|playstation|nintendo|xbox|agoda|booking\.com|airbnb|air ?asia|malaysia airlines|\bmas\b|batik air|firefly|klook|trip\.com|traveloka|hotel|resort|genting|lagoon|\bgym\b|fitness|theme park|\bzoo\b|bowling|ticket|concert/],
-['shopping',/pinduoduo|\bpdd\b|shopee|lazada|tiktok|taobao|zalora|uniqlo|h&m|mr\.? ?d\.?i\.?y|ikea|daiso|sephora|padini|nike|adidas|decathlon|harvey norman|senheng|popular|kaison|eco ?shop|shein|temu|parkson|isetan|sogo|cotton on|zara|muji|miniso|brands outlet|book|toys|\bpet\b/],
+['fun',/movie|wayang|concert|konsert|massage|\bspa\b|\bgsc\b|\btgv\b|cinema|karaoke|\bsteam|playstation|nintendo|xbox|agoda|booking\.com|airbnb|air ?asia|malaysia airlines|\bmas\b|batik air|firefly|klook|trip\.com|traveloka|hotel|resort|genting|lagoon|\bgym\b|fitness|theme park|\bzoo\b|bowling|ticket|concert/],
+['shopping',/\bgift\b|hadiah|clothes|baju|shoes|kasut|pinduoduo|\bpdd\b|shopee|lazada|tiktok|taobao|zalora|uniqlo|h&m|mr\.? ?d\.?i\.?y|ikea|daiso|sephora|padini|nike|adidas|decathlon|harvey norman|senheng|popular|kaison|eco ?shop|shein|temu|parkson|isetan|sogo|cotton on|zara|muji|miniso|brands outlet|book|toys|\bpet\b/],
 ['fees',/insuran|takaful|prudential|\baia\b|great eastern|allianz|etiqa|zurich|finance charge|late (payment )?charge|interest|faedah|annual fee|yuran|service tax|\bsst\b|\bfee\b|\bcaj\b|ptptn|\basb\b|loan|pinjaman/],
 ['transfer',/transfer|duitnow to|\bibg\b|pindahan|send money|kirim/]];
 function categorise(desc,dir,src){
   const s=desc.toLowerCase();
-  if(dir==='in')return /reload|top.?up|cash.?(in|out)|transfer|payment|bayaran|thank you|terima kasih|go\+/.test(s)?'moved':'in';
+  if(dir==='in'){if(/reload|top.?up|cash.?(in|out)|transfer|payment|bayaran|thank you|terima kasih|go\+/.test(s))return'moved';for(const[id,re]of RULES)if(re.test(s))return /^(moved|transfer|fees)$/.test(id)||/salary|gaji|interest|dividen|bonus|duitnow from|cash ?back|reward/.test(s)?'in':id;return /refund|reversal|refunded|pulangan/.test(s)?'other':'in'}
   if(!/pay\s?later/i.test(src||'')&&/pay\s?later/.test(s))return'moved';
   if(!/shopee\s?pay/i.test(src||'')&&/shopee\s?pay/.test(s))return'moved';
   for(const[id,re]of RULES)if(re.test(s))return id;
@@ -575,15 +575,15 @@ function load(hot){
 }
 const months=()=>[...new Set(S.tx.map(t=>t.date.slice(0,7)))].sort();
 const mLabel=m=>MN[+m.slice(5)-1]+' '+m.slice(0,4);
-const counted=t=>t.dir==='out'&&!EXCL[t.cat];
+const counted=t=>!EXCL[t.cat],sv=t=>t.dir==='in'&&!EXCL[t.cat]?-t.amt:t.amt;
 function rangeMonths(){const ms=months();if(view.mode==='m')return[view.month];if(view.mode==='all')return ms;
   if(view.mode==='y'){const y=ms.some(m=>m.startsWith(today.slice(0,4)))?today.slice(0,4):ms[ms.length-1].slice(0,4);return ms.filter(m=>m.startsWith(y))}
   const l=ms[ms.length-1],d=new Date(+l.slice(0,4),+l.slice(5)-6,1),from=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return ms.filter(m=>m>=from)}
 const inView=t=>rangeMonths().includes(t.date.slice(0,7));
-const sum=a=>a.reduce((s,t)=>s+t.amt,0);
+const sum=a=>a.reduce((s,t)=>s+sv(t),0);
 const prevCal=m=>{const d=new Date(+m.slice(0,4),+m.slice(5)-2,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const mkey=d=>MD.merchant(d)||d.toLowerCase();
-function group(arr,keyFn){const m=new Map();for(const t of arr){const k=keyFn(t);m.set(k,(m.get(k)||0)+t.amt)}return[...m.entries()].sort((a,b)=>b[1]-a[1])}
+function group(arr,keyFn){const m=new Map();for(const t of arr){const k=keyFn(t);m.set(k,(m.get(k)||0)+sv(t))}return[...m.entries()].sort((a,b)=>b[1]-a[1])}
 
 function render(){
   if(!S.tx.length){S.sample=true;S.tx=sample()}
@@ -600,7 +600,7 @@ function render(){
   $('#total').innerHTML='<small>RM</small>'+rm(total);
   $('#heroEyebrow').textContent=all?'You really spent, '+plabel.toLowerCase():'You really spent in '+MN[+view.month.slice(5)-1];
   // hero line
-  let line=sp.length+' payments';
+  let line=sp.length+(sp.length===1?' payment':' payments');
   if(!all){
     const [y,m]=view.month.split('-').map(Number),dim=new Date(y,m,0).getDate();
     const days=view.month===today.slice(0,7)?+today.slice(8):dim;
@@ -625,12 +625,12 @@ function render(){
   // categories
   const byCat=group(sp,t=>t.cat),top=byCat.length?byCat[0][1]:1;
   $('#catList').innerHTML=byCat.length?byCat.map(([c,v])=>'<button class="crow'+(view.cat===c?' on':'')+'" data-cat="'+c+'"><span class="hd"><span class="nm">'+esc(CN[c]||c)+'<span class="pc">'+Math.round(v/total*100)+'%</span></span><span>'+RM(v)+'</span></span><span class="tr"><span style="width:'+(v/top*100).toFixed(1)+'%"></span></span></button>').join(''):'<p class="empty">No spending here yet.</p>';
-  const mv=sum(tx.filter(t=>t.dir==='out'&&t.cat==='moved'&&!((t.bill||t.tripx)&&('pcat' in t)))),shv=sum(tx.filter(t=>t.dir==='out'&&t.cat==='moved'&&(t.bill||t.tripx)&&('pcat' in t)));
+  const mv=sum(tx.filter(t=>t.dir==='out'&&t.cat==='moved'&&!((t.bill||t.tripx||t.payx)&&('pcat' in t)))),shv=sum(tx.filter(t=>t.dir==='out'&&t.cat==='moved'&&(t.bill||t.tripx||t.payx)&&('pcat' in t)));
   $('#notCounted').innerHTML=mv>0?'<p class="note small muted"><b>'+RM(mv)+' not counted.</b> Wallet top-ups and pay-later repayments are money moving between your own accounts. The real spending shows up in the wallet or pay-later statement, so counting both would double it.</p>':'';
   if(shv>0)$('#notCounted').innerHTML+='<p class="note small muted"><b>'+RM(shv)+' paid for shared bills or trips.</b> Only your own share of these is counted in your spending. The rest is what friends owe you.</p>';
   chart(sp,all);
   const rv=new Map();for(const t of S.tx)if(t.dir==='out'&&t.cat==='other'&&!t.auto&&!t.trip){const k=mkey(t.desc);if(S.rules[k])continue;const o=rv.get(k)||{k,n:t.desc,v:0,c:0,d:''};o.v+=t.amt;o.c++;if(t.date>o.d)o.d=t.date;rv.set(k,o)}
-  const rvM=view.mode==='m'&&view.month?view.month:'',rl=[...rv.values()].sort((a,b)=>((b.d.slice(0,7)===rvM)-(a.d.slice(0,7)===rvM))||b.v-a.v);
+  const rvM=view.month||'',rl=[...rv.values()].sort((a,b)=>((b.d.slice(0,7)===rvM)-(a.d.slice(0,7)===rvM))||b.v-a.v);
   $('#reviewCard').hidden=!rl.length;$('#hRv').textContent='Needs review ('+rl.length+')';
   const use=new Map();for(const t of S.tx)if(t.dir==='out'&&!EXCL[t.cat]&&t.cat!=='other')use.set(t.cat,(use.get(t.cat)||0)+1);
   const quick=['food','shopping','transport','groceries'];
@@ -638,7 +638,7 @@ function render(){
   $('#rvList').innerHTML=rl.slice(0,rvN).map(o=>'<div class="rv"><div class="nm">'+esc(o.n)+'<span class="small muted ct">'+o.c+(o.c>1?' payments':' payment')+' · '+RM(o.v)+' · '+(o.c>1?'latest ':'')+(+o.d.slice(8))+' '+MN[+o.d.slice(5,7)-1]+(o.d.slice(0,4)!==today.slice(0,4)?' '+o.d.slice(0,4):'')+'</span><button class="linkbtn" style="color:var(--accent);padding:4px 0" data-see="'+esc(o.k)+'">See these payments</button> <button class="linkbtn" style="color:var(--accent);padding:4px 0;margin-left:14px" data-ren="'+esc(o.k)+'">Rename</button></div><div class="chips">'+quick.map(c=>'<button class="chip sm" data-rvc="'+esc(o.k)+'" data-c="'+c+'">'+esc(CN[c])+'</button>').join('')+'<select class="chipsel" data-rv="'+esc(o.k)+'" aria-label="More categories for '+esc(o.n)+'"><option value="">More…</option>'+CATS.map(([c,n])=>'<option value="'+c+'">'+(c==='other'?'Keep as Other':esc(n))+'</option>').join('')+'</select></div></div>').join('')+(rl.length>rvN?'<button class="btn ghost" data-act="rvAll" style="width:100%;margin-top:8px">Show '+(rl.length-rvN)+' more</button>':'');
   // merchants
   const mm=new Map();
-  for(const t of sp){const k=MD.merchant(t.desc)||t.desc.toLowerCase();const o=mm.get(k)||{n:t.desc,v:0,c:0};o.v+=t.amt;o.c++;mm.set(k,o)}
+  for(const t of sp){const k=MD.merchant(t.desc)||t.desc.toLowerCase();const o=mm.get(k)||{n:t.desc,v:0,c:0};o.v+=sv(t);o.c++;mm.set(k,o)}
   const mer=[...mm.values()].sort((a,b)=>b.v-a.v).slice(0,6);
   $('#hMerSub').textContent=mer.length?mer[0].n.slice(0,24)+' is top, '+RM(mer[0].v):'';
   $('#merList').innerHTML=mer.length?mer.map((o,j)=>'<div class="mrow"><span class="rk">'+(j+1)+'</span><span class="nm">'+esc(o.n)+'<span class="ct small muted">'+o.c+(o.c>1?' visits':' visit')+'</span></span><span>'+RM(o.v)+'</span></div>').join(''):'<p class="empty">No spending here yet.</p>';
@@ -669,10 +669,10 @@ function insights(sp,byCat,total,all,ms,i){
 const fmtDay=d=>{const x=new Date(d+'T00:00:00');return['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getDay()]+' '+x.getDate()+' '+MN[x.getMonth()].slice(0,3)};
 function chart(sp,all){
   let bars=[];
-  if(all){bars=rangeMonths().map(m=>({k:m,l:MN[+m.slice(5)-1].slice(0,3),full:mLabel(m),v:0}));for(const t of sp){const b=bars.find(b=>b.k===t.date.slice(0,7));if(b)b.v+=t.amt}}
+  if(all){bars=rangeMonths().map(m=>({k:m,l:MN[+m.slice(5)-1].slice(0,3),full:mLabel(m),v:0}));for(const t of sp){const b=bars.find(b=>b.k===t.date.slice(0,7));if(b)b.v+=sv(t)}for(const b of bars)b.v=Math.max(0,b.v)}
   else{const[y,m]=view.month.split('-').map(Number),dim=new Date(y,m,0).getDate();
     for(let d=1;d<=dim;d++){const k=view.month+'-'+String(d).padStart(2,'0');bars.push({k,l:(d===1||d%7===1)?String(d):'',full:fmtDay(k),v:0})}
-    for(const t of sp){const b=bars[+t.date.slice(8)-1];if(b)b.v+=t.amt}}
+    for(const t of sp){const b=bars[+t.date.slice(8)-1];if(b)b.v+=sv(t)}for(const b of bars)b.v=Math.max(0,b.v)}
   $('#hDay').textContent=all?'Month by month':'Day by day';
   const raw=Math.max(1,...bars.map(b=>b.v)),step=Math.pow(10,Math.floor(Math.log10(raw))),max=Math.ceil(raw/step*2)/2*step;
   const W=340,H=150,L=4,T=14,B=20,ph=H-T-B,n=bars.length,slot=(W-L)/n,bw=Math.max(3,Math.min(30,slot-2));
@@ -697,12 +697,12 @@ function list(tx){
   for(const t of shown){
     if(t.date!==last){last=t.date;h+='<div class="dayhd"><span>'+fmtDay(t.date)+'</span><span>'+RM(sum(rows.filter(r=>r.date===t.date&&counted(r))))+'</span></div>'}
     const off=!counted(t);
-    h+='<button class="trow" data-id="'+t.id+'"><span class="nm">'+esc(t.desc)+'</span><span class="am'+(t.dir==='in'?' in':off?' off':'')+'">'+(t.dir==='in'?'+ ':'')+RM(t.amt)+'</span><span class="mt">'+esc(t.src)+' · '+(t.cat==='moved'&&(t.bill||t.tripx)&&('pcat' in t)?(t.bill?'Counted as your share in Bills':'Counted as your share of a trip'):esc(CN[t.cat]||t.cat)+(off&&t.dir==='out'?' · not counted':''))+'</span></button>';
+    h+='<button class="trow" data-id="'+t.id+'"><span class="nm">'+esc(t.desc)+'</span><span class="am'+(t.dir==='in'?' in':off?' off':'')+'">'+(t.dir==='in'?'+ ':'')+RM(t.amt)+'</span><span class="mt">'+esc(t.src)+' · '+(t.cat==='moved'&&(t.bill||t.tripx||t.payx)&&('pcat' in t)?(t.bill?'Counted as your share in Bills':t.payx?'Paying a friend back, already in your trip share':'Counted as your share of a trip'):esc(CN[t.cat]||t.cat)+(off&&t.dir==='out'?' · not counted':t.dir==='in'&&!off?' · refund, taken off':''))+'</span></button>';
   }
   if(!view.key&&(view.cat||view.src))h='<div class="dayhd" style="align-items:center"><span>'+esc([view.cat?CN[view.cat]||view.cat:'',view.src].filter(Boolean).join(' · '))+': '+RM(sum(rows.filter(counted)))+' in '+rows.length+(rows.length===1?' payment':' payments')+'</span><button class="btn" data-act="clearFilt" style="min-height:36px;padding:4px 12px">Show all</button></div>'+h;
-  if(view.key)h='<div class="dayhd" style="align-items:center"><span>Showing '+rows.length+' payments grouped in Needs review</span><button class="btn" data-act="clearKey" style="min-height:36px;padding:4px 12px">Show all</button></div>'+h;
+  if(view.key)h='<div class="dayhd" style="align-items:center"><span>Showing '+rows.length+(rows.length===1?' payment':' payments')+' grouped in Needs review</span><button class="btn" data-act="clearKey" style="min-height:36px;padding:4px 12px">Show all</button></div>'+h;
   {let more='';if(!h&&q&&view.mode!=='all'){const nq=S.tx.filter(t=>t.desc.toLowerCase().includes(q)).length;if(nq)more='<p class="empty">Nothing here for this period.</p><button class="btn" data-act="qAll" style="width:100%">Found '+nq+' in other months. Show</button>'}
-  if(h&&q){const out=rows.filter(t=>t.dir==='out'&&!EXCL[t.cat]);h='<div class="dayhd"><span>'+rows.length+(rows.length===1?' result':' results')+'</span><span>'+RM(sum(out))+'</span></div>'+h}
+  if(h&&q){const out=rows.filter(counted);h='<div class="dayhd"><span>'+rows.length+(rows.length===1?' result':' results')+'</span><span>'+RM(sum(out))+'</span></div>'+h}
   $('#txList').innerHTML=h||more||'<p class="empty">No transactions match. Clear the search or filters to see everything.</p>'}
   $('#moreBtn').hidden=rows.length<=view.limit;
   $('#moreBtn').textContent='Show more ('+(rows.length-view.limit)+' left)';
@@ -829,6 +829,7 @@ let lastAdded=[];
 function showAdded(){view.q='';if($('#q'))$('#q').value='';view.mode='m';view.month=lastAdded.length?lastAdded.slice().sort().pop().slice(0,7):null;view.cat=view.src='';view.key=null}
 const addedMsg=(n,dup)=>(n?n+(n===1?' transaction added':' transactions added'):'Nothing new was added')+(dup?'. '+dup+(dup===1?' was':' were')+' already there':'')+(n&&view.month?'. Showing '+mLabel(view.month):'');
 function applyPref(p,src){const pf=(S.flip||{})[String(src).toLowerCase()];if(p.prefDone||(pf!=='-'&&pf!=='+')||!p.rows.some(r=>r.sg))return;p.prefDone=true;let ch=0;for(const r of p.rows)if(r.sg){const d=r.sg===pf?'out':'in';if(d!==r.dir){r.dir=d;ch++}}if(ch)p.note='Plus and minus are read the way you chose last time for this card.'}
+function keepEdit(){const e=$('#eAmt'),b=document.querySelector('#sheet [data-act="saveTx"]'),t=e&&b&&S.tx.find(x=>x.id===+b.dataset.id);if(!t||t.auto||t.trip)return;const amt=parseFloat(e.value.replace(/[^\d.]/g,'')),date=$('#eDate').value;if(amt&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&(Math.abs(amt-t.amt)>0.004||date!==t.date)){if(!t.k0)t.k0=[t.date,t.amt,t.dir,(t.orig||t.desc).toLowerCase(),t.src].join('|');t.amt=Math.round(amt*100)/100;t.date=date;save();render()}}
 function newCount(rows,src,extra){const have=new Map(),seen=new Map(),bump=(m,k)=>m.set(k,(m.get(k)||0)+1);if(!S.sample)for(const t of S.tx)bump(have,t.k0||[t.date,t.amt,t.dir,(t.orig||t.desc).toLowerCase(),t.src].join('|'));if(extra)for(const[k,v]of extra)have.set(k,Math.max(have.get(k)||0,v));let n=0;for(const r of rows){const k=[r.date,r.amt,r.dir,r.desc.toLowerCase(),src].join('|');bump(seen,k);if(seen.get(k)>(have.get(k)||0))n++}if(extra)for(const[k,v]of seen)extra.set(k,Math.max(extra.get(k)||0,v));return n}
 function isNew(r,src){if(r.dup===false)return true;return!S.tx.some(t=>t.date===r.date&&t.amt===r.amt&&t.dir===r.dir&&t.src===src&&((t.orig||t.desc).toLowerCase()===r.desc.toLowerCase()||t.k0===[r.date,r.amt,r.dir,r.desc.toLowerCase(),src].join('|')))}
 function addTx(rows,src){
@@ -846,10 +847,11 @@ function editSheet(id){
   open(hd(esc(t.desc))+'<div class="muted">'+fmtDay(t.date)+' '+t.date.slice(0,4)+' · '+esc(t.src)+' · <b style="color:var(--ink)">'+(t.dir==='in'?'+ ':'')+RM(t.amt)+'</b></div>'+
   (t.auto||t.trip?'<p class="small" style="margin:0;font-weight:600">This is your share of a '+(t.trip?'trip expense. Change or delete it in Travel.':'bill. Change or delete it in Bills.')+'</p>':'')+
   '<div class="row2"'+(t.auto||t.trip?' style="display:none"':'')+'><label class="field">Amount (RM)<input id="eAmt" inputmode="decimal" value="'+t.amt.toFixed(2)+'"></label><label class="field">Date<input id="eDate" type="date" value="'+esc(t.date)+'"></label></div><button class="btn" data-act="saveTx" data-id="'+id+'"'+(t.auto||t.trip?' style="display:none"':'')+'>Save amount and date</button>'+
-  '<div class="field">Category<div class="chips">'+CATS.map(([c,n])=>'<button class="chip" data-setcat="'+c+'" data-id="'+id+'" aria-pressed="'+(t.cat===c)+'">'+esc(n)+'</button>').join('')+'<button class="chip" data-act="newcat" data-id="'+id+'">＋ New category</button></div></div>'+
+  (t.cat==='moved'&&(t.bill||t.tripx||t.payx)&&('pcat' in t)?'<p class="small" style="margin:0;font-weight:600">'+(t.bill?'This payment was for a bill you split. Only your share is counted, in Bills.':t.payx?'This is you paying a friend back for a trip. Your share is already counted, so this is not counted again.':'This payment was for a trip. Only your share is counted, in Travel.')+'</p>':'')+
+  '<div class="field"'+(t.cat==='moved'&&(t.bill||t.tripx||t.payx)&&('pcat' in t)?' style="display:none"':'')+'>Category<div class="chips">'+CATS.map(([c,n])=>'<button class="chip" data-setcat="'+c+'" data-id="'+id+'" aria-pressed="'+(t.cat===c)+'">'+esc(n)+'</button>').join('')+'<button class="chip" data-act="newcat" data-id="'+id+'">＋ New category</button></div></div>'+
   '<label class="check"><input type="checkbox" id="applyAll" checked> Do the same for every “'+esc(MD.merchant(t.desc)||t.desc)+'” and remember it</label>'+
-  '<p class="small muted" style="margin:0">Top-ups & repayments and Money in are left out of your spending total.</p>'+
-  '<button class="btn" data-ren="'+esc(mkey(t.desc))+'">Rename this shop</button>'+(t.auto||t.trip?'':'<button class="btn" data-del="'+id+'" style="color:var(--warn)">Delete this transaction</button>'));
+  '<p class="small muted" style="margin:0">Top-ups & repayments and Money in are left out of your spending total.'+(t.dir==='in'?' A refund placed in a spending category is taken off that category.':'')+'</p>'+
+  (t.auto||t.trip?'':'<button class="btn" data-ren="'+esc(mkey(t.desc))+'">Rename this shop</button><button class="btn" data-act="flipDir" data-id="'+id+'">'+(t.dir==='in'?'This was a payment, not money in':'This was money coming in, not a payment')+'</button>')+(t.auto||t.trip?'':'<button class="btn" data-del="'+id+'" style="color:var(--warn)">Delete this transaction</button>'));
 }
 function csv(){const q=s=>'"'+String(s).replace(/"/g,'""')+'"';return'Date\tDescription\tAmount\tDirection\tCategory\tSource\n'+S.tx.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date,q(t.desc),t.amt.toFixed(2),t.dir,q(CN[t.cat]||t.cat),q(t.src)].join('\t')).join('\n')}
 
@@ -862,7 +864,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='moreBtn'){view.limit+=60;render()}
   else if(b.dataset.cat){view.cat=view.cat===b.dataset.cat?'':b.dataset.cat;view.limit=40;render();if(view.cat)$('#txCard').scrollIntoView({behavior:'smooth'})}
   else if(b.dataset.src){view.src=view.src===b.dataset.src?'':b.dataset.src;view.limit=40;render();if(view.src)$('#txCard').scrollIntoView({behavior:'smooth'})}
-  else if(b.dataset.ren!==undefined){const k=b.dataset.ren,list=S.tx.filter(x=>mkey(x.desc)===k);if(!list.length)return;
+  else if(b.dataset.ren!==undefined){keepEdit();const k=b.dataset.ren,list=S.tx.filter(x=>mkey(x.desc)===k);if(!list.length)return;
     open(hd('Rename')+'<p class="muted" style="margin:0">Now shown as: <b style="color:var(--ink);overflow-wrap:anywhere">'+esc(list[0].desc)+'</b></p><label class="field">New name<input id="rnName" maxlength="40" placeholder="e.g. Pinduoduo"></label><p class="small muted" style="margin:0">All '+list.length+(list.length>1?' payments':' payment')+' like this get the new name, and so do the same ones in future statements.</p><button class="btn primary" data-act="saveRen" data-x="'+esc(k)+'">Save name</button>')}
   else if(a==='saveRen'){const k=b.dataset.x,name=$('#rnName').value.trim();if(!name)return toast('Type the new name first.');
     const nk=mkey(name),auto=MD.categorise(name,'out','');let n=0;
@@ -870,6 +872,7 @@ document.addEventListener('click',e=>{
     for(const x of S.tx)if(mkey(x.desc)===k){x.orig=x.orig||x.desc;S.alias[mkey(x.orig)]=name;x.desc=name;n++;if(x.dir==='out'&&x.cat==='other'&&!S.rules[k]&&auto!=='other')x.cat=auto}
     if(S.rules[k])S.rules[nk]=S.rules[k];if(view.key&&view.pmode){view.mode=view.pmode;view.pmode=null}view.key=null;save();close();render();toast(n+(n===1?' payment':' payments')+' renamed to '+name)}
   else if(b.dataset.rvc!==undefined)setRv(b.dataset.rvc,b.dataset.c);
+  else if(a==='flipDir'){const t=S.tx.find(x=>x.id===+b.dataset.id);if(!t||t.auto||t.trip)return;keepEdit();const u=mark();if(!t.k0)t.k0=[t.date,t.amt,t.dir,(t.orig||t.desc).toLowerCase(),t.src].join('|');if(t.cat==='moved'&&('pcat' in t)){close();return toast('This payment is linked to a bill or trip. Change it there.')}t.dir=t.dir==='in'?'out':'in';t.cat=t.dir==='in'?'in':(S.rules[mkey(t.desc)]||MD.categorise(t.desc,'out',t.src));relink();save();close();render();toast(t.dir==='in'?'Now money in, not counted as spending':'Now counted as spending',u)}
   else if(a==='qAll'){view.mode='all';render()}
   else if(a==='rvAll'){view.rvAll=true;render()}
   else if(b.dataset.see!==undefined){if(!view.key)view.pmode=view.mode;view.key=b.dataset.see;setTimeout(()=>toast('Showing this shop in every month. Tap Show all to go back.'),50);view.mode='all';view.cat=view.src='';view.q='';$('#q').value='';view.limit=200;render();$('#txCard').scrollIntoView({behavior:'smooth'})}
@@ -878,7 +881,7 @@ document.addEventListener('click',e=>{
   else if(b.classList.contains('trow'))editSheet(+b.dataset.id);
   else if(b.dataset.setcat){const u0=mark(),t=S.tx.find(t=>t.id===+b.dataset.id),c=b.dataset.setcat,k=mkey(t.desc);let n=1;if(t.auto||t.trip)t.ucat=true;
     if(!(t.auto||t.trip)&&$('#eAmt')){const amt=parseFloat($('#eAmt').value.replace(/[^\d.]/g,'')),date=$('#eDate').value;if(amt&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&(Math.abs(amt-t.amt)>0.004||date!==t.date)){if(!t.k0)t.k0=[t.date,t.amt,t.dir,(t.orig||t.desc).toLowerCase(),t.src].join('|');t.amt=Math.round(amt*100)/100;t.date=date}}
-    if(t.cat==='moved'&&(t.bill||t.tripx)&&('pcat' in t)&&!t.auto){t.pcat=c;save();close();return toast('Saved. This payment stays counted once, as your share.')}
+    if(t.cat==='moved'&&(t.bill||t.tripx||t.payx)&&('pcat' in t)&&!t.auto){t.pcat=c;save();close();return toast('Saved. This payment stays counted once, as your share.')}
     if($('#applyAll').checked&&k){n=0;for(const x of S.tx)if(x===t||(mkey(x.desc)===k&&x.dir===t.dir&&!(x.bill||x.tripx||x.auto||x.trip))){x.cat=c;n++}if(t.dir==='out')S.rules[k]=c}else t.cat=c;
     save();close();render();toast(n>1?n+' transactions moved to '+CN[c]:'Moved to '+CN[c],u0)}
   else if(b.dataset.del){const u=mark(),dx=S.tx.find(t=>t.id===+b.dataset.del);if(dx&&dx.rec){S.recSkip=S.recSkip||{};S.recSkip[dx.rec]=1}S.tx=S.tx.filter(t=>t.id!==+b.dataset.del);if(!S.tx.length){S.sample=true;S.tx=sample()}relink();save();close();render();toast('Transaction deleted',u)}
@@ -910,12 +913,12 @@ document.addEventListener('click',e=>{
     S.rec=S.rec||[];S.rec.push({id:'r'+Date.now().toString(36),name,amt:Math.round(amt*100)/100,cat:$('#rcCat').value,day,from,src:$('#rcSrc').value.trim()||'Monthly payment'});
     const n=genRec();save();view.month=null;render();dirty=false;recSheet();toast(name+' added'+(n?', '+n+(n>1?' months':' month')+' recorded':recTwin({name,amt:Math.round(amt*100)/100,cat:$('#rcCat')?$('#rcCat').value:''},today.slice(0,8)+String(Math.min(day,28)).padStart(2,'0'))?'. This month is already in your statement, so it is not added twice':'. It will be recorded on day '+day))}
   else if(a==='rmRec'){const u=mark();S.rec=(S.rec||[]).filter(r=>r.id!==b.dataset.x);save();recSheet();toast('Stopped. Past months are kept.',u)}
-  else if(a==='newcat'){newCatFor=b.dataset.id?+b.dataset.id:null;
+  else if(a==='newcat'){keepEdit();newCatFor=b.dataset.id?+b.dataset.id:null;
     open(hd('My categories')+'<label class="field">New category name<input id="ncName" maxlength="30" placeholder="e.g. Kids, Pets, Car"></label><button class="btn primary" data-act="saveCat">Add category</button>'+((S.cats||[]).length?'<div class="field">Your own categories (tap to remove)<div class="chips">'+S.cats.map(c=>'<button class="chip" data-act="rmCat" data-x="'+esc(c[0])+'">'+esc(c[1])+' ✕</button>').join('')+'</div></div><p class="small muted" style="margin:0">Removing one moves its transactions to Other.</p>':''))}
   else if(a==='saveCat'){const n=$('#ncName').value.trim();if(!n)return toast('Type a name first.');
     if(CATS.some(c=>c[1].toLowerCase()===n.toLowerCase()))return toast('That category already exists.');
     const id='c'+Date.now().toString(36);S.cats=S.cats||[];S.cats.push([id,n]);syncCats();let m=0;
-    const t=newCatFor&&S.tx.find(x=>x.id===newCatFor);if(t&&t.cat==='moved'&&(t.bill||t.tripx)&&('pcat' in t))t.pcat=id;else if(t){if(t.auto||t.trip)t.ucat=true;const k=mkey(t.desc);for(const x of S.tx)if(x===t||(mkey(x.desc)===k&&x.dir===t.dir&&!(x.bill||x.tripx||x.auto||x.trip))){x.cat=id;m++}if(t.dir==='out')S.rules[k]=id}
+    const t=newCatFor&&S.tx.find(x=>x.id===newCatFor);if(t&&t.cat==='moved'&&(t.bill||t.tripx||t.payx)&&('pcat' in t))t.pcat=id;else if(t){if(t.auto||t.trip)t.ucat=true;const k=mkey(t.desc);for(const x of S.tx)if(x===t||(mkey(x.desc)===k&&x.dir===t.dir&&!(x.bill||x.tripx||x.auto||x.trip))){x.cat=id;m++}if(t.dir==='out')S.rules[k]=id}
     newCatFor=null;save();close();render();toast(m?n+' added, '+m+(m>1?' transactions':' transaction')+' moved to it':n+' added')}
   else if(a==='rmCat'){const u=mark(),id=b.dataset.x;S.cats=(S.cats||[]).filter(c=>c[0]!==id);for(const x of S.tx){if(x.cat===id)x.cat='other';if(x.pcat===id)x.pcat='other'}for(const r of S.rec||[])if(r.cat===id)r.cat='other';for(const k in S.rules)if(S.rules[k]===id)delete S.rules[k];syncCats();save();close();render();toast('Category removed',u)}
   else if(a==='pw'){if(!canLock)return toast('A passcode needs the app to be opened from its https link.');
@@ -933,7 +936,7 @@ document.addEventListener('click',e=>{
   else if(a==='paste'){const miss=[],rows=MD.parseLines($('#pasteTxt').value.split(/\r?\n/),{today,loose:true,miss}),missMsg=miss.length?'. Could not read '+miss.length+(miss.length===1?' line':' lines')+': “'+miss[0].slice(0,40)+'”':'';
     if(!rows.length)return toast('Each line needs a date and an amount, like 24/12 KFC 24.50');void missMsg;
     const psrc=$('#pasteSrc').value.trim();if(!psrc){$('#pasteSrc').focus();return toast('Say which card or wallet this is from.')}setSrc('p',psrc);
-    const same=sameSrc(rows),src2=same||psrc,n=addTx(rows,src2);save();close();showAdded();render();if(miss.length){uploadSheet();const dp=document.querySelector('#sheet details:has(#pasteTxt)');if(dp)dp.open=true;$('#pasteTxt').value=miss.join('\n');$('#pasteSrc').value=psrc;toast((n?n+' added. ':'')+(miss.length===1?'This line was':'These '+miss.length+' lines were')+' not added. Each needs a date like 23/12 and an amount.')}else toast(addedMsg(n,rows.length-n)+(same&&same!==psrc?'. Kept under '+same:''));if(window.MDT)setTimeout(window.MDT.checkBills,600)}
+    const same=sameSrc(rows),src2=same||psrc,n=addTx(rows,src2);save();close();showAdded();render();if(miss.length){uploadSheet();const dp=document.querySelector('#sheet details:has(#pasteTxt)');if(dp)dp.open=true;$('#pasteTxt').value=miss.join('\n');dirty=true;$('#pasteSrc').value=psrc;toast((n?n+' added. ':'')+(miss.length===1?'This line was':'These '+miss.length+' lines were')+' not added. Each needs a date like 23/12 and an amount.')}else toast(addedMsg(n,rows.length-n)+(same&&same!==psrc?'. Kept under '+same:''));if(window.MDT)setTimeout(window.MDT.checkBills,600)}
   else if(a==='manual'){const amt=parseFloat($('#mAmt').value.replace(/[^\d.]/g,'')),desc=$('#mDesc').value.trim(),date=$('#mDate').value;
     if(!amt||!desc||!date)return toast('Fill in the date, amount and what it was.');
     const src=$('#mSrc').value.trim()||'Cash';setSrc('m',src);let n=addTx([{date,desc,amt,dir:'out'}],src);
@@ -947,7 +950,7 @@ document.addEventListener('click',e=>{
   else if(a==='clearYes'){close();const u=mark();S=Object.assign({},S,{tx:[],rules:{},alias:{},budget:null,sample:true,rec:[],recSkip:{}});S.tx=sample();relink();save();view.month=null;view.cat=view.src='';render();toast('All spending deleted',u)}
 });
 document.addEventListener('input',e=>{const t=e.target;
-  if(t.id==='q'){view.q=t.value;view.limit=40;list(S.tx.filter(inView))}
+  if(t.id==='q'){view.q=t.value;view.limit=40;if(t.value&&(view.cat||view.src)){view.cat=view.src='';render()}else list(S.tx.filter(inView))}
   else if(t.dataset.srcname)pending[+t.dataset.srcname].src=t.value.trim()});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='period'){view.mode=t.value;view.sel=null;view.limit=40;render()}
@@ -957,23 +960,24 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.id==='histFile'&&t.files[0]){t.files[0].text().then(x=>{let d=null;try{d=JSON.parse(x)}catch(e){}
       if(d&&d.mdEnc){pendBk=d;return open(hd('Locked backup')+'<p class="muted" style="margin:0">This backup is locked. Enter the passcode that was set when it was made.</p><label class="field">Passcode<input type="password" id="bkPw" inputmode="numeric" autocomplete="off"></label><button class="btn primary" data-act="bkOpen">Open backup</button>')}
       loadBk(d)});t.value=''}});
-document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#sheet')){dirty=true;closeArm=false}});
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#sheet')){if(!/^(checkbox|radio)$/.test(e.target.type||'')){dirty=true}closeArm=false}});
 let tapXY=[0,0],closeXY=[-99,-99];document.addEventListener('click',e=>{if(e.isTrusted&&Date.now()-closedAt<280&&$('#scrim').hidden&&Math.abs(e.clientX-closeXY[0])<45&&Math.abs(e.clientY-closeXY[1])<45){e.stopPropagation();e.preventDefault();return}tapXY=[e.clientX,e.clientY]},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#scrim').hidden&&!sticky)close();
   if(e.key==='Enter'&&e.target.matches&&e.target.matches('#pend input[type=password]')){const u=e.target.closest('.fileb').querySelector('[data-unlock]');if(u)u.click()}});
 for(const ev of['dragover','drop'])document.addEventListener(ev,e=>{e.preventDefault();if(ev==='drop'&&e.dataTransfer&&e.dataTransfer.files.length){if($('#scrim').hidden||!$('#pend'))uploadSheet();addFiles(e.dataTransfer.files)}});
 
 function recTwin(r,d,claimed){const w=r.name.toLowerCase().split(/[^a-z0-9]+/).filter(z=>z.length>=3),t0=new Date(d+'T00:00:00').getTime();
-  return S.tx.find(x=>!x.rec&&!x.auto&&!x.trip&&x.dir==='out'&&x.cat!=='moved'&&!(claimed&&claimed.has(x.id))&&Math.abs(x.amt-r.amt)<0.011&&Math.abs(new Date(x.date+'T00:00:00').getTime()-t0)<=4*864e5+1&&(w.some(z=>x.desc.toLowerCase().includes(z))||(x.cat===r.cat&&x.cat!=='other')))}
-function genRec(){const rs=S.rec||[];if(!rs.length)return 0;let n=0,gone=0;const skip=S.recSkip||{},cur=today.slice(0,7),claimed=new Set();
+  {const kept=r.k&&S.tx.find(x=>x.recx===r.k&&!x.rec&&x.dir==='out');if(kept)return kept}
+  return S.tx.find(x=>!x.rec&&!x.auto&&!x.trip&&!x.recx&&x.dir==='out'&&x.cat!=='moved'&&!(claimed&&claimed.has(x.id))&&Math.abs(x.amt-r.amt)<0.011&&Math.abs(new Date(x.date+'T00:00:00').getTime()-t0)<=4*864e5+1&&(w.some(z=>x.desc.toLowerCase().includes(z))||(x.cat===r.cat&&x.cat!=='other')))}
+function genRec(){const rs=S.rec||[];if(!rs.length)return 0;let n=0,gone=0,lost=false;const skip=S.recSkip||{},cur=today.slice(0,7),claimed=new Set();
   for(const r of rs){let[y,m]=r.from.split('-').map(Number);
     for(let g=0;g<240;g++){const mo=y+'-'+String(m).padStart(2,'0');if(mo>cur)break;
-      const d=mo+'-'+String(Math.min(r.day,new Date(y,m,0).getDate())).padStart(2,'0'),k=r.id+':'+mo,tw=S.sample?null:recTwin(r,d,claimed),ix=S.sample?-1:S.tx.findIndex(x=>x.rec===k);
-      if(tw){claimed.add(tw.id);if(ix>=0){S.tx.splice(ix,1);gone++}}
+      const d=mo+'-'+String(Math.min(r.day,new Date(y,m,0).getDate())).padStart(2,'0'),k=r.id+':'+mo,ix=S.sample?-1:S.tx.findIndex(x=>x.rec===k),tw=S.sample?null:recTwin({name:r.name,cat:r.cat,amt:ix>=0?S.tx[ix].amt:r.amt,k},d,claimed);
+      if(tw){claimed.add(tw.id);if(tw.recx!==k){tw.recx=k;gone++}if(ix>=0){S.tx.splice(ix,1);gone++;lost=true}}
       else if(d<=today&&ix<0&&!skip[k]){if(S.sample){S.tx=[];S.sample=false}S.tx.push({id:S.seq++,date:d,desc:r.name,amt:r.amt,dir:'out',src:r.src||'Monthly payment',cat:r.cat,rec:k});n++}
       if(++m>12){m=1;y++}}}
   if(!S.tx.length){S.sample=true;S.tx=sample()}
-  if(n||gone)save();return n}
+  if(lost)relink();if(n||gone)save();return n}
 const relink=()=>{if(window.MDT&&window.MDT.relink)window.MDT.relink()};
 function setRv(k,c){const u=mark();let n=0;for(const x of S.tx)if(x.dir==='out'&&mkey(x.desc)===k&&!(x.auto||x.trip||(x.cat==='moved'&&'pcat' in x))){x.cat=c;n++}S.rules[k]=c;save();render();toast(n+(n===1?' payment':' payments')+' set to '+CN[c],u)}
 function recSheet(){syncCats();const rs=S.rec||[];
@@ -1017,7 +1021,7 @@ function start(hot){
     $('#lockForm').addEventListener('submit',e=>{e.preventDefault();tryIt($('#lockPw').value)});
     return}
   load(hot);boot2();afterStart()}
-const VER=29;
+const VER=30;
 function checkUpd(){fetch('version.json?_='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j&&j.v>VER){$('#updBar').hidden=false;$('#updBtn').onclick=()=>location.replace(location.pathname+'?v='+j.v)}}).catch(()=>{})}
 checkUpd();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 document.querySelectorAll('details[data-fold]').forEach(d=>{try{d.open=localStorage.getItem('manaduit.fold.'+d.dataset.fold)==='1'}catch(e){}d.addEventListener('toggle',()=>{try{localStorage.setItem('manaduit.fold.'+d.dataset.fold,d.open?'1':'0')}catch(e){}})});
@@ -1039,6 +1043,6 @@ if(H&&H.ready)H.ready(start);else start(H&&H.data||{});
 })();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
-<script src="travel.js?v=29"></script>
+<script src="travel.js?v=30"></script>
 </body>
 </html>
