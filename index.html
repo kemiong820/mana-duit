@@ -18,7 +18,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0D1513;--card:#16211E;--ink:#E6EEE9;--muted:#93A39C;--line:#27352F;--accent:#4FC3A1;--accent-ink:#06231B;--track:#22302B;--hero:#1B2A26;--warn:#F08A73;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#7c8782}}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#0D1513;--card:#16211E;--ink:#E6EEE9;--muted:#93A39C;--line:#27352F;--accent:#4FC3A1;--accent-ink:#06231B;--track:#22302B;--hero:#1B2A26;--warn:#F08A73;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#7c8782}
 *{box-sizing:border-box}html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--body);font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+body{overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:15px/1.45 var(--body);font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -45,7 +45,8 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
 .months button{background:transparent;border:1px solid #ffffff2e;color:var(--hero-ink);border-radius:9px;min-width:40px;height:40px;font-weight:600}
 .months button:disabled{opacity:.35;cursor:default}
 .months .lbl{min-width:96px;text-align:center;font-weight:600;white-space:nowrap}
-.months select{background:var(--hero);border:1px solid #ffffff2e;color:var(--hero-ink);border-radius:9px;height:40px;padding:0 8px;font-weight:600}
+#tripSel{max-width:56vw}
+.months select{max-width:100%;min-width:0;text-overflow:ellipsis;background:var(--hero);border:1px solid #ffffff2e;color:var(--hero-ink);border-radius:9px;height:40px;padding:0 8px;font-weight:600}
 #allBtn[aria-pressed="true"]{background:var(--pop);color:#13231F;border-color:var(--pop)}
 .eyebrow{color:var(--hero-muted);font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
 .total{font:800 clamp(44px,13vw,76px)/.95 var(--display);letter-spacing:-.035em;margin:2px 0 0}
@@ -59,7 +60,7 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
 .linkbtn{background:none;border:0;padding:8px 0;color:var(--pop);font-weight:600;text-align:left;text-decoration:underline;text-underline-offset:3px}
 </style>
 <style>
-.bar{background:var(--hero);color:var(--hero-ink);padding:calc(10px + env(safe-area-inset-top)) 16px 0}
+.topbar{background:var(--hero);color:var(--hero-ink);padding:calc(10px + env(safe-area-inset-top)) 16px 0}
 .bar-in{max-width:1008px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .tabs{display:flex;gap:4px;background:#ffffff14;border-radius:11px;padding:3px}
 .tabs button{border:0;background:transparent;color:var(--hero-muted);font-weight:700;border-radius:9px;padding:8px 14px;min-height:40px}
@@ -79,14 +80,15 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
 .pad .ok{background:var(--pop);color:#13231F;border-color:var(--pop);font-size:20px}
 .scrim.mid{align-items:center;padding:16px}.scrim.mid .sheet{border-radius:18px}
 #lock input{border:1px solid #ffffff40;background:#ffffff14;color:var(--hero-ink);border-radius:10px;padding:12px;min-height:48px;font-size:16px}
+#forgotBox[hidden]{display:none!important}
 #lockErr{color:#F08A73;min-height:20px;margin:0;font-weight:600}
 </style>
 <div id="lock" hidden><div class="lockbox"><div class="mark" style="font-size:30px">Mana Duit<i>?</i></div><p id="lockMsg" style="margin:0">Enter your passcode</p><div id="dots" aria-live="polite"></div><p id="lockErr" role="alert"></p>
 <div class="pad" id="pad"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="del" aria-label="Delete">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok">OK</button></div>
-<button class="linkbtn" id="useKb" type="button" style="align-self:center">Password has letters? Use keyboard</button>
+<p id="lockHint" class="small" style="margin:0;color:var(--hero-muted)"></p><button class="linkbtn" id="useKb" type="button" style="align-self:center">Password has letters? Use keyboard</button><button class="linkbtn" id="forgot" type="button" style="align-self:center" hidden>Forgot passcode?</button><div id="forgotBox" hidden style="text-align:left;display:flex;flex-direction:column;gap:8px"><p class="small" style="margin:0">There is no reset. You can erase the data on this phone and then load a backup you saved earlier. A locked backup still needs the passcode it was saved with.</p><button class="btn" id="eraseBtn" type="button" style="color:#B23A22">Erase this phone's data</button></div>
 <form id="lockForm" hidden><input id="lockPw" type="password" autocomplete="current-password" aria-label="Password"><button class="btn primary" type="submit">Unlock</button></form></div></div>
 <div id="updBar" hidden><span>A new version is ready.</span><button id="updBtn">Refresh</button></div>
-<div class="bar"><div class="bar-in"><div style="display:flex;align-items:center;gap:10px"><div class="mark">Mana Duit<i>?</i></div><button class="gear" data-act="settings" aria-label="Settings">⚙</button></div><div class="tabs" role="tablist"><button role="tab" data-tab="spend" aria-selected="true">Spending</button><button role="tab" data-tab="bills" aria-selected="false">Bills</button><button role="tab" data-tab="travel" aria-selected="false">Travel</button></div></div></div>
+<div class="topbar"><div class="bar-in"><div style="display:flex;align-items:center;gap:10px"><div class="mark">Mana Duit<i>?</i></div><button class="gear" data-act="settings" aria-label="Settings">⚙</button></div><div class="tabs" role="tablist"><button role="tab" data-tab="spend" aria-selected="true">Spending</button><button role="tab" data-tab="bills" aria-selected="false">Bills</button><button role="tab" data-tab="travel" aria-selected="false">Travel</button></div></div></div>
 <div id="safariNote" hidden style="background:var(--pop);color:#13231F;padding:10px 16px;font-weight:600;font-size:14px">You are in Safari. Data saved here does not appear in the Home Screen app. Tap Share, then Add to Home Screen, and use that icon. To bring data across, use Download backup here and Load backup there.</div>
 <div id="tabSpend">
 <header class="hero">
@@ -193,7 +195,7 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
 .mrow .nm{overflow-wrap:anywhere;font-weight:600}
 .mrow .ct{display:block;font-weight:400}
 .ins{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
-.ins li{padding-left:14px;border-left:3px solid var(--pop)}
+.ins li{overflow-wrap:anywhere;padding-left:14px;border-left:3px solid var(--pop)}
 </style>
     <details class="card fold" data-fold="mer"><summary><span><h2 id="hMer">Top places</h2><span class="small muted" id="hMerSub"></span></span></summary>
       <div id="merList"></div>
@@ -261,12 +263,12 @@ input.plain{border:1px solid var(--line);background:var(--bg);border-radius:10px
 <div id="tabTravel" hidden></div>
 <div id="tabBills" hidden></div>
 <div class="wrap" style="padding-bottom:110px">
-  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 23</p></div>
+  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 24</p></div>
 </div>
 <div id="setPanel" class="scrim" hidden><div class="sheet">
   <div class="hd"><h2>Settings</h2><button class="x" id="setClose" aria-label="Close">✕</button></div>
   <div class="setgrp"><h3>Spending</h3><button class="btn" data-act="budget">Monthly budget</button><button class="btn" data-act="rec">Monthly payments</button><button class="btn" data-act="newcat">My categories</button></div>
-  <div class="setgrp"><h3>Your data</h3><button class="btn" data-act="backup">Save a backup (Files or iCloud)</button><button class="btn" data-act="restore">Load a backup</button><button class="btn" data-act="linkFile" id="linkBtn" hidden>Choose history file</button><button class="btn" data-act="srcs">Remove a statement</button><button class="btn" data-act="copy">Copy all as CSV</button><button class="btn" data-act="clear" id="clearBtn" style="color:var(--warn)">Clear spending data</button><input type="file" id="histFile" accept=".json,application/json" hidden><p class="small" id="fileStatus" style="margin:0"></p></div>
+  <div class="setgrp"><h3>Your data</h3><button class="btn" data-act="backup">Save a backup (Files or iCloud)</button><button class="btn" data-act="restore">Load a backup</button><button class="btn" data-act="gh" id="ghBtn">Automatic backup: off</button><button class="btn" data-act="linkFile" id="linkBtn" hidden>Choose history file</button><button class="btn" data-act="srcs">Remove a statement</button><button class="btn" data-act="copy">Copy all as CSV</button><button class="btn" data-act="clear" id="clearBtn" style="color:var(--warn)">Clear spending data</button><input type="file" id="histFile" accept=".json,application/json" hidden><p class="small" id="fileStatus" style="margin:0"></p></div>
   <div class="setgrp"><h3>Security</h3><button class="btn" data-act="pw" id="pwBtn">Set password</button></div>
   <p class="small muted">This app works offline. Statements and receipts are read on this device. Only the exchange-rate lookup uses the internet, and it sends just the currency code. With a passcode set, backups are locked with the same passcode.</p>
 </div></div>
@@ -355,12 +357,12 @@ function iso(d,ref){let y=d.y;if(!y){y=ref.y;if(d.m>ref.m+1)y--}return y+'-'+pad
 function clean(s){return s.replace(/\s+/g,' ').replace(/^(success(ful)?|completed|berjaya|posted)\s+/i,'').replace(/[\s\-+(|,]*(RM|MYR)?[\s\-+(|,]*$/i,'').trim().slice(0,90)||'(no description)'}
 function near(a,b){return Math.abs(a-b)<0.006}
 function finalize(rows,balMode){
-  const negMajor=rows.filter(r=>r.neg).length>rows.length/2;
+  const negMajor=rows.filter(r=>r.neg).length>rows.length/2,signed=rows.some(r=>r.plus);
   for(const r of rows){
     r.dir=null;
     if(r.forceIn||r.cr)r.dir='in';
-    else if(balMode||negMajor){if(r.neg)r.dir='out';else if(r.plus||negMajor)r.dir='in'}
-    else r.dir=r.neg?'in':'out';
+    else if(balMode||negMajor||signed){if(r.neg)r.dir='out';else if(r.plus||negMajor)r.dir='in'}
+    else if(r.neg)r.dir='in';
   }
   if(balMode){
     let asc=0,desc=0;const n=rows.length;
@@ -437,7 +439,7 @@ function parseTable(rows,opt){
     const f=re=>r.findIndex(x=>re.test(x));
     const di=f(/date|tarikh/),ai=f(/amount|amaun|debit|withdraw|keluar|spent|jumlah|nilai|value/);
     if(di>=0&&ai>=0&&di!==ai){
-      hi=i;c={date:di,amt:ai,credit:r.findIndex((x,j)=>j!==ai&&/credit|deposit|masuk|money in/.test(x)),type:f(/type|jenis/),bal:f(/balance|baki/),cat:f(/categor|kategori/)};
+      hi=i;c={date:di,amt:ai,credit:r.findIndex((x,j)=>j!==ai&&/credit|kredit|deposit|masuk|money in/.test(x)),type:f(/type|jenis/),bal:f(/balance|baki/),cat:f(/categor|kategori/)};
       c.desc=f(/desc|merchant|butiran|keterangan|particular|payee/);if(c.desc<0)c.desc=f(/detail|name|remark|reference|rujukan/);
     }
   }
@@ -492,7 +494,7 @@ function categorise(desc,dir,src){
 function merchant(desc){return desc.toLowerCase().replace(/\(.*?\)/g,' ').replace(/[^a-z&' ]+/g,' ').replace(/\b(sdn|bhd|my|mys|kuala lumpur|petaling jaya|shah alam|selangor|johor|penang|malaysia)\b/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,3).join(' ')}
 const SRC=[[/shopee\s?pay/i,'ShopeePay'],[/touch\s*'?\s*n\s*go|(?<![a-z])tng(?![a-z])/i,'TnG eWallet'],[/s\s?pay\s?later/i,'SPayLater'],[/shopee/i,'SPayLater'],[/grab/i,'GrabPay'],[/atome/i,'Atome'],[/boost/i,'Boost'],[/maybank|malayan banking/i,'Maybank'],[/cimb/i,'CIMB'],[/public bank|\bpbb\b/i,'Public Bank'],[/hong leong|\bhlb\b/i,'Hong Leong'],[/\brhb\b/i,'RHB'],[/ambank/i,'AmBank'],[/\buob\b/i,'UOB'],[/ocbc/i,'OCBC'],[/hsbc/i,'HSBC'],[/standard chartered/i,'StanChart'],[/alliance/i,'Alliance'],[/affin/i,'Affin'],[/bank islam/i,'Bank Islam'],[/aeon credit|aeon bank/i,'AEON']];
 function guessSource(name,text){
-  const head=text.slice(0,700),isCard=/credit card|kad kredit|visa|mastercard|amex/i.test(text);
+  const head=text.slice(0,220),isCard=/credit card|kad kredit|visa|mastercard|amex/i.test(text);
   const hit=(s,from)=>{for(let i=from;i<SRC.length;i++)if(SRC[i][0].test(s))return SRC[i][1]+(i>=7&&isCard?' card':'')};
   return hit(name,0)||hit(head,0)||hit(text,7)||'My statement';
 }
@@ -519,21 +521,43 @@ function sample(){
   const src=['Maybank Visa card','TnG eWallet','SPayLater'];
   const d=[[1,'NETFLIX.COM',54.9,0],[1,'UNIFI BILL PAYMENT',139,0],[1,'TNG EWALLET RELOAD',200,0],[2,'ZUS COFFEE MID VALLEY',11.9,1],[2,'PLUS TOLL RFID',14.3,1],[3,'JAYA GROCER BANGSAR',186.4,0],[3,'NASI KANDAR PELITA',18.5,1],[4,'SHOPEE - WIRELESS EARBUDS',129,2],[4,'PARKING SUNWAY PYRAMID',6,1],[5,'PETRONAS DAMANSARA',95,0],[5,'GRABFOOD',32.8,0],[6,'GSC MID VALLEY',44,0],[6,'TEALIVE',9.9,1],[7,'UNIQLO PAVILION',219.7,0],[8,'99 SPEEDMART',27.6,1],[8,'SPOTIFY',17.5,0],[9,'TNB BILL JOMPAY',164.2,0],[9,'ZUS COFFEE',11.9,1],[10,'SHOPEE - AIR FRYER',259,2],[10,'GRAB RIDE',16,0],[11,'MAMAK CORNER SS15',12,1],[12,'WATSONS',48.3,0],[12,'PLUS TOLL RFID',9.8,1],[13,'LOTUS\'S KEPONG',142.75,0],[13,'MCDONALD\'S DRIVE THRU',24.6,1],[14,'AIRASIA BERHAD',318,0],[15,'MAXIS POSTPAID',98,0],[15,'TNG EWALLET RELOAD',100,0],[15,'PAYMENT - THANK YOU',1500,0,'in'],[16,'ZUS COFFEE',13.9,1],[16,'PARKING KLCC',10,1],[17,'SHOPEE - PHONE CASE',23.9,2],[17,'GRABFOOD',41.2,0],[18,'PETRONAS SUBANG',88,0],[19,'KLINIK MEDIVIRON',65,0],[19,'FAMILYMART',15.4,1],[20,'MR DIY',36.8,0],[20,'SUSHI ZANMAI',87.5,0],[21,'TRANSFER TO WALLET - AIMAN',50,1],[21,'KK MART',8.9,1],[22,'APPLE.COM/BILL',14.9,0],[22,'CHAGEE',16.9,1]];
   const out=[];
-  for(const mo of['2026-12','2026-11'])d.forEach((r,i)=>{
-    if(mo==='2026-11'&&(i%5===0||r[0]===14))return;
-    const amt=mo==='2026-11'?Math.round(r[2]*92)/100:r[2],dir=r[4]||'out',s=src[r[3]];
+  const cm=today.slice(0,7),pd=new Date(+cm.slice(0,4),+cm.slice(5)-2,1),pm=pd.getFullYear()+'-'+String(pd.getMonth()+1).padStart(2,'0');
+  for(const mo of[cm,pm])d.forEach((r,i)=>{
+    if(mo===pm&&(i%5===0||r[0]===14))return;if(mo===cm&&r[0]>Math.max(+today.slice(8),6))return;
+    const amt=mo===pm?Math.round(r[2]*92)/100:r[2],dir=r[4]||'out',s=src[r[3]];
     out.push({id:S.seq++,date:mo+'-'+String(r[0]).padStart(2,'0'),desc:r[1],amt,dir,src:s,cat:MD.categorise(r[1],dir,s)});
   });
   return out;
 }
 const canFS=!!window.showSaveFilePicker;let fh=null,pendH=null,wt;
+function kv(key,val){return new Promise(res=>{try{const r=indexedDB.open('manaduit',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>res(null);r.onsuccess=()=>{const st=r.result.transaction('kv',val===undefined?'readonly':'readwrite').objectStore('kv'),q=val===undefined?st.get(key):val===null?st.delete(key):st.put(val,key);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}}catch(e){res(null)}})}
 function idb(mode,val){return new Promise(res=>{try{const r=indexedDB.open('manaduit',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>res(null);r.onsuccess=()=>{const st=r.result.transaction('kv',mode).objectStore('kv'),q=mode==='readwrite'?st.put(val,'fh'):st.get('fh');q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}}catch(e){res(null)}})}
 async function writeFile(){if(!fh)return;try{const w=await fh.createWritable();await w.write(JSON.stringify(S));await w.close()}catch(e){pendH=fh;fh=null;fileStatus();toast('Could not save to the history file. Reconnect it at the bottom of the page.')}}
 function fileStatus(){$('#fileStatus').textContent=fh?'History saves automatically to "'+fh.name+'" on this computer.':pendH?'Your history file "'+pendH.name+'" needs permission again. Press Reconnect history file.':'History is kept in this browser on this device. '+(canFS?'Choose a history file to keep it on your drive as well.':'Use Download backup to keep a copy on your drive.');
   const b=$('#linkBtn');b.hidden=!canFS;b.textContent=pendH&&!fh?'Reconnect history file':fh?'Change history file':'Choose history file'}
-function adopt(d){if(d&&Array.isArray(d.tx)&&((d.tx.length&&!d.sample)||(d.trips||[]).some(t=>!t.sample&&(t.exp||[]).length))){S=Object.assign({tx:[],rules:{},budget:null,sample:false,seq:1},d);if(!S.tx.length){S.sample=true;S.tx=sample()}return true}return false}
-let pendBk=null;
-function loadBk(d){const u=mark();if(adopt(d)){close();save();view.month=null;render();let tb='spend';try{tb=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}setTab(tb);toast('Backup loaded',u)}else toast('That file is not a Mana Duit backup.')}
+function adopt(d){if(d&&Array.isArray(d.tx)&&((d.tx.length&&!d.sample)||(d.trips||[]).some(t=>!t.sample&&((t.exp||[]).length||(t.people||[]).length||!t.bills)))){S=Object.assign({tx:[],rules:{},budget:null,sample:false,seq:1},d);if(!S.tx.length){S.sample=true;S.tx=sample()}return true}return false}
+let pendBk=null,pendGh=null,ghT=null,ghBusy=false;
+const ghUrl=r=>'https://api.github.com/repos/'+r.replace(/^https?:\/\/github\.com\//,'').replace(/\/+$/,'')+'/contents/mana-duit-backup.json';
+const ghHead=t=>({Authorization:'Bearer '+t,Accept:'application/vnd.github+json'});
+async function lockedBody(){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},ck,new TextEncoder().encode(JSON.stringify(S))));return JSON.stringify({mdEnc:1,s:b64(csalt),iv:b64(iv),ct:b64(ct)})}
+async function ghSync(){const g=S.gh;if(!g||!g.on||!ck||ghBusy||!navigator.onLine)return;ghBusy=true;
+  try{const url=ghUrl(g.repo),h=ghHead(g.token);
+    for(let i=0;i<2;i++){
+      if(!g.sha){const r=await fetch(url,{headers:h});if(r.ok)g.sha=(await r.json()).sha;else if(r.status!==404)throw new Error(r.status===401||r.status===403?'GitHub refused the token.':'GitHub answered '+r.status+'.')}
+      const r=await fetch(url,{method:'PUT',headers:h,body:JSON.stringify({message:'Mana Duit backup',content:btoa(await lockedBody()),sha:g.sha||undefined})});
+      if(r.ok){g.sha=(await r.json()).content.sha;g.last=new Date().toISOString();g.err='';S.lastBackup=today;break}
+      if((r.status===409||r.status===422)&&i===0){g.sha=null;continue}
+      throw new Error(r.status===401||r.status===403?'GitHub refused the token.':r.status===404?'Repository not found.':'GitHub answered '+r.status+'.')}
+  }catch(e){g.err=(e&&e.message)||'Could not reach GitHub.'}
+  ghBusy=false;chain=chain.then(encSave).catch(()=>{});ghLabel();backupLine()}
+function ghLabel(){const b=$('#ghBtn'),g=S.gh;if(!b)return;b.textContent=g&&g.on?(g.err?'Automatic backup: problem':'Automatic backup: on'):'Automatic backup: off';b.style.color=g&&g.on&&g.err?'var(--warn)':''}
+function ghSheet(){const g=S.gh||{};
+  open(hd('Automatic backup')+'<p class="muted" style="margin:0">Saves a locked copy of your data to a private GitHub repository of your own after every change. Only your passcode can open it. On a new phone, use Restore from GitHub.</p>'+
+   (!ck?'<p class="small" style="margin:0;color:var(--warn);font-weight:600">To turn it on, set a passcode first. The backup is locked with it.</p>':'')+
+   (g.on?'<p style="margin:0"><b>'+(g.err?'Problem: '+esc(g.err):'On')+'</b>'+(g.last?' <span class="muted small">last saved '+esc(new Date(g.last).toLocaleString('en-MY',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'</span>':'')+'</p>':'')+
+   '<label class="field">Private repository (name/repo)<input id="ghRepo" autocapitalize="off" autocomplete="off" placeholder="yourname/mana-duit-data" value="'+esc(g.repo||'')+'"></label><label class="field">Access token for that repository<input id="ghTok" type="password" autocomplete="off" value="'+esc(g.token||'')+'"></label>'+
+   '<button class="btn primary" data-act="ghOn"'+(ck?'':' disabled')+'>'+(g.on?'Save and back up now':'Turn on')+'</button>'+(g.on?'<button class="btn" data-act="ghOff">Turn off</button>':'')+'<button class="btn" data-act="ghGet">Restore from GitHub</button>')}
+function loadBk(d){const u=mark();if(adopt(d)){close();$('#setPanel').hidden=true;save();view.month=null;render();let tb='spend';try{tb=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}setTab(tb);ghLabel();toast('Backup loaded',u);return true}toast('That file is not a Mana Duit backup.');return false}
 async function useHandle(h,readFirst){fh=h;pendH=null;if(readFirst){try{adopt(JSON.parse(await(await h.getFile()).text()))}catch(e){}}
   save();await writeFile();idb('readwrite',h);fileStatus();view.month=null;render()}
 const LKEY='manaduit.lock',canLock=!!(window.crypto&&crypto.subtle);let ck=null,csalt=null,chain=Promise.resolve();
@@ -541,11 +565,14 @@ function b64(u){let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.a
 const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function mkKey(pw,salt){const m=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function encSave(){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},ck,new TextEncoder().encode(JSON.stringify(S))));localStorage.setItem(LKEY,JSON.stringify({s:b64(csalt),iv:b64(iv),ct:b64(ct)}));localStorage.removeItem(KEY)}
-async function unlock(pw){const o=JSON.parse(localStorage.getItem(LKEY)),salt=ub(o.s),k=await mkKey(pw,salt);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(o.iv)},k,ub(o.ct));ck=k;csalt=salt;return JSON.parse(new TextDecoder().decode(pt))}
-async function setPw(pw){try{if(/^\d+$/.test(pw))localStorage.setItem('manaduit.pinlen',pw.length);else localStorage.removeItem('manaduit.pinlen')}catch(e){}csalt=crypto.getRandomValues(new Uint8Array(16));ck=await mkKey(pw,csalt);save();await chain}
-function removePw(){ck=null;csalt=null;try{localStorage.removeItem(LKEY);localStorage.removeItem('manaduit.pinlen')}catch(e){}save()}
+async function openWith(k){const o=JSON.parse(localStorage.getItem(LKEY)),pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(o.iv)},k,ub(o.ct));ck=k;csalt=ub(o.s);return JSON.parse(new TextDecoder().decode(pt))}
+async function unlock(pw){const o=JSON.parse(localStorage.getItem(LKEY)),d=await openWith(await mkKey(pw,ub(o.s)));keepSess();return d}
+const KEEP=15*60000,keepOn=()=>{try{return localStorage.getItem('manaduit.keep')==='1'}catch(e){return false}};
+function keepSess(){if(ck&&keepOn())kv('sess',{k:ck,t:Date.now()});else kv('sess',null)}
+async function setPw(pw){setTimeout(keepSess,1500);try{if(/^\d+$/.test(pw))localStorage.setItem('manaduit.pinlen',pw.length);else localStorage.removeItem('manaduit.pinlen')}catch(e){}csalt=crypto.getRandomValues(new Uint8Array(16));ck=await mkKey(pw,csalt);save();await chain}
+function removePw(){ck=null;csalt=null;kv('sess',null);try{localStorage.removeItem(LKEY);localStorage.removeItem('manaduit.pinlen');localStorage.removeItem('manaduit.hint')}catch(e){}save()}
 const hasLock=()=>{try{return!!localStorage.getItem(LKEY)}catch(e){return false}};
-function save(){try{if(ck)chain=chain.then(encSave).catch(()=>toast('Could not save. Phone storage may be full.'));else localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(wt);wt=setTimeout(writeFile,300)}
+function save(){clearTimeout(ghT);if(S.gh&&S.gh.on&&ck)ghT=setTimeout(ghSync,6000);try{if(ck)chain=chain.then(encSave).catch(()=>toast('Could not save. Phone storage may be full.'));else localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(wt);wt=setTimeout(writeFile,300)}
 function load(hot){
   let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}
   if(!d&&hot&&hot.tx)d=hot;
@@ -560,6 +587,7 @@ function rangeMonths(){const ms=months();if(view.mode==='m')return[view.month];i
   const l=ms[ms.length-1],d=new Date(+l.slice(0,4),+l.slice(5)-6,1),from=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return ms.filter(m=>m>=from)}
 const inView=t=>rangeMonths().includes(t.date.slice(0,7));
 const sum=a=>a.reduce((s,t)=>s+t.amt,0);
+const prevCal=m=>{const d=new Date(+m.slice(0,4),+m.slice(5)-2,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const mkey=d=>MD.merchant(d)||d.toLowerCase();
 function group(arr,keyFn){const m=new Map();for(const t of arr){const k=keyFn(t);m.set(k,(m.get(k)||0)+t.amt)}return[...m.entries()].sort((a,b)=>b[1]-a[1])}
 
@@ -581,8 +609,8 @@ function render(){
     const [y,m]=view.month.split('-').map(Number),dim=new Date(y,m,0).getDate();
     const days=view.month===today.slice(0,7)?+today.slice(8):dim;
     line+=' · about <b>'+RM(total/days)+'</b> a day';
-    if(i>0){const prev=sum(S.tx.filter(t=>t.date.startsWith(ms[i-1])&&counted(t))),df=total-prev;
-      if(prev>0)line+='<br><b>'+RM(Math.abs(df))+(df>=0?' more':' less')+'</b> than '+MN[+ms[i-1].slice(5)-1]+(view.month===today.slice(0,7)?' so far':'');}
+    if(ms.includes(prevCal(view.month))){const pmo=prevCal(view.month),prev=sum(S.tx.filter(t=>t.date.startsWith(pmo)&&counted(t))),df=total-prev;
+      if(prev>0)line+='<br><b>'+RM(Math.abs(df))+(df>=0?' more':' less')+'</b> than '+MN[+pmo.slice(5)-1]+(view.month===today.slice(0,7)?' so far':'');}
   }
   if(all)line+=' · about <b>'+RM(total/Math.max(1,rgm.length))+'</b> a month over '+rgm.length+(rgm.length>1?' months':' month');
   $('#heroLine').innerHTML=line;
@@ -625,15 +653,15 @@ function render(){
 }
 function insights(sp,byCat,total,all,ms,i){
   const out=[];
-  if(byCat.length)out.push('<b>'+esc(CN[byCat[0][0]])+'</b> is your biggest category at '+RM(byCat[0][1])+', '+Math.round(byCat[0][1]/total*100)+'% of everything.');
+  if(byCat.length)out.push('<b>'+esc(CN[byCat[0][0]]||'Other')+'</b> is your biggest category at '+RM(byCat[0][1])+', '+Math.round(byCat[0][1]/total*100)+'% of everything.');
   const small=sp.filter(t=>t.amt<15);
   if(small.length>=4)out.push('<b>'+small.length+' small payments</b> under RM 15 add up to '+RM(sum(small))+'.');
   const subs=sum(sp.filter(t=>t.cat==='subs'));
   if(subs>0&&!all)out.push('Subscriptions cost <b>'+RM(subs)+'</b> this month. Over a year that is about '+RM(subs*12)+'.');
   if(sp.length){const b=sp.reduce((a,t)=>t.amt>a.amt?t:a);out.push('Biggest single payment: <b>'+esc(b.desc)+'</b>, '+RM(b.amt)+' on '+fmtDay(b.date)+'.')}
-  if(!all&&i>0){const prev=new Map(group(S.tx.filter(t=>t.date.startsWith(ms[i-1])&&counted(t)),t=>t.cat));let best=null;
+  if(!all&&ms.includes(prevCal(view.month))){const pmo=prevCal(view.month),prev=new Map(group(S.tx.filter(t=>t.date.startsWith(pmo)&&counted(t)),t=>t.cat));let best=null;
     for(const[c,v]of byCat){const d=v-(prev.get(c)||0);if(d>20&&(!best||d>best[1]))best=[c,d]}
-    if(best)out.push('<b>'+esc(CN[best[0]])+'</b> is up '+RM(best[1])+' compared with '+MN[+ms[i-1].slice(5)-1]+'.')}
+    if(best)out.push('<b>'+esc(CN[best[0]]||'Other')+'</b> is up '+RM(best[1])+' compared with '+MN[+pmo.slice(5)-1]+'.')}
   if((S.rec||[]).length)out.push('Your fixed monthly payments come to <b>'+RM(S.rec.reduce((a,r)=>a+r.amt,0))+'</b> a month.');
   const oth=byCat.find(c=>c[0]==='other');
   if(oth&&oth[1]/total>.2)out.push(Math.round(oth[1]/total*100)+'% of spending is still in <b>Other</b>. Tap those transactions to give them a category and the app remembers the shop next time.');
@@ -683,7 +711,7 @@ function list(tx){
 function open(html,mid){$('#scrim').classList.toggle('mid',!!mid);$('#sheet').innerHTML=html;$('#scrim').hidden=false;const f=$('#sheet').querySelector('button,input');if(f)f.focus({preventScroll:true})}
 function close(){$('#scrim').hidden=true;$('#sheet').innerHTML=''}
 function toast(msg,undo,label){const t=$('#toast');t.textContent=msg;if(undo){const u=document.createElement('button');u.textContent=label||'Undo';u.className='undo';u.onclick=()=>{t.hidden=true;undo()};t.appendChild(u)}t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,undo?7000:3200)}
-function mark(){const snap=JSON.stringify(S);return()=>{S=JSON.parse(snap);save();view.month=null;render();let tb='spend';try{tb=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}if(tb!=='spend'&&window.MDT)window.MDT.show(tb);toast('Put back')}}
+function mark(){const snap=JSON.stringify(S);return()=>{S=JSON.parse(snap);close();$('#setPanel').hidden=true;save();view.month=null;render();let tb='spend';try{tb=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}if(tb!=='spend'&&window.MDT)window.MDT.show(tb);toast('Put back')}}
 const hd=t=>'<div class="hd"><h2>'+t+'</h2><button class="x" data-act="close" aria-label="Close">✕</button></div>';
 
 function uploadSheet(){
@@ -708,8 +736,9 @@ function pendHtml(){
     else if(p.locked)b+='<div class="err">This PDF is locked with a password.</div><div class="muted small">Banks often use your IC number or date of birth. It is used here only to open the file and is not saved.</div><label class="field">PDF password<input type="password" id="pw'+i+'" autocomplete="off"></label><button class="btn" data-unlock="'+i+'">Unlock</button>';
     else if(p.err)b+='<div class="err">'+esc(p.err)+'</div>';
     else{const out=p.rows.filter(r=>r.dir==='out');
-      b+='<div>Found <b>'+p.rows.length+' transactions</b>, '+RM(sum(out))+' going out</div><label class="field">Name this source<input data-srcname="'+i+'" value="'+esc(p.src)+'"></label><ul class="prev">'+p.rows.slice(0,3).map(r=>'<li><span>'+esc(r.date.slice(8)+'/'+r.date.slice(5,7)+' '+r.desc)+'</span><span>'+(r.dir==='in'?'+':'')+rm(r.amt)+'</span></li>').join('')+(p.rows.length>3?'<li><span>and '+(p.rows.length-3)+' more</span><span></span></li>':'')+'</ul>'}
-    return b+'</div>'}).join('')+(n?'<button class="btn primary" data-act="import" style="width:100%;margin-top:10px">Add '+n+' transactions</button>':'');
+      const odd=p.rows.filter(r=>r.desc.length<3||/no description/.test(r.desc)||/\d{1,2}\/\d{1,2}\/\d{2,4}/.test(r.desc)||/^[\d\s.,-]+$/.test(r.desc)).length;
+      b+='<div>Found <b>'+p.rows.length+' transactions</b>, '+RM(sum(out))+' going out</div>'+(odd>p.rows.length*0.3?'<div class="err">This may have been read wrongly: many rows have no proper name. Look at the rows below before adding. If they look wrong, do not add this file.</div>':'')+(p.note?'<div class="small" style="font-weight:600">'+esc(p.note)+'</div>':'')+'<label class="field">Name this source<input data-srcname="'+i+'" list="srcList" value="'+esc(p.src)+'"></label><ul class="prev">'+p.rows.slice(0,3).map(r=>'<li><span>'+esc(r.date.slice(8)+'/'+r.date.slice(5,7)+' '+r.desc)+'</span><span>'+(r.dir==='in'?'+':'')+rm(r.amt)+'</span></li>').join('')+'</ul>'+(p.rows.length>3?'<details><summary class="small">See all '+p.rows.length+' rows</summary><ul class="prev">'+p.rows.slice(3,300).map(r=>'<li><span>'+esc(r.date.slice(8)+'/'+r.date.slice(5,7)+' '+r.desc)+'</span><span>'+(r.dir==='in'?'+':'')+rm(r.amt)+'</span></li>').join('')+'</ul></details>':'')}
+    return b+'</div>'}).join('')+'<datalist id="srcList">'+[...new Set(S.sample?[]:S.tx.map(t=>t.src))].map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>'+(n?'<button class="btn primary" data-act="import" style="width:100%;margin-top:10px">Add '+n+' transactions</button>':'');
 }
 function loadScript(u){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=()=>rej(new Error('Could not load the file reader. Check your connection and try again.'));document.head.appendChild(s)})}
 let pdfReady,xlsReady;
@@ -757,7 +786,8 @@ async function readFile(p,password){
       if(!rows.length)p.err='No rows with a date and an amount were found in this spreadsheet.';}
     else{text=await p.file.text();rows=name.endsWith('.txt')?MD.parseLines(text.split(/\r?\n/),{today}):MD.parseTable(MD.parseCsv(text),{today});
       if(!rows.length)p.err='No rows with a date and an amount were found in this file.';}
-    p.rows=rows;p.src=MD.guessSource(p.file.name,text);
+    p.rows=rows;p.guess=MD.guessSource(p.file.name,text);p.src=(S.srcAlias||{})[p.guess]||p.guess;
+    const same=sameSrc(rows);if(same&&same!==p.src){p.src=same;p.note='Most of these are already in the app under “'+same+'”, so that name is used and repeats are skipped.'}
   }catch(e){
     if(e&&e.name==='PasswordException'){p.locked=true;if(password)toast('That password did not open the file.')}
     else p.err=(e&&e.message)||'This file could not be read.';
@@ -772,19 +802,20 @@ async function ocrText(file,onProg){
   const base=new URL('lib/tesseract/',location.href).href;
   const w=await Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base,logger:m=>{if(onProg&&m)onProg(m.status==='recognizing text'?50+Math.round((m.progress||0)*50):Math.round((m.progress||0)*45),m.status)}});
   try{await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});const r=await w.recognize(await shrink(file));return r.data.text||''}finally{w.terminate()}}
+function sameSrc(rows){if(S.sample||!rows||rows.length<3)return'';const by=new Map();for(const t of S.tx){const k=[t.date,t.amt,t.dir,(t.orig||t.desc).toLowerCase()].join('|');if(!by.has(k))by.set(k,t.src)}const c=new Map();for(const r of rows){const s0=by.get([r.date,r.amt,r.dir,r.desc.toLowerCase()].join('|'));if(s0)c.set(s0,(c.get(s0)||0)+1)}const best=[...c.entries()].sort((a,b)=>b[1]-a[1])[0];return best&&best[1]>=rows.length*0.6?best[0]:''}
 async function readImage(p){
   p.busy=true;p.err=null;pendHtml();
   try{const text=await ocrText(p.file,pc=>{if(pc!==p.pct){p.pct=pc;pendHtml()}});p.rows=MD.parseShot(text.split('\n'),{today});
-    p.src=MD.guessSource(p.file.name,text);if(p.src==='My statement')p.src='SPayLater';
+    p.guess=MD.guessSource(p.file.name,text);p.src=(S.srcAlias||{})[p.guess]||(p.guess==='My statement'?'SPayLater':p.guess);
     if(!p.rows.length)p.err='No transactions could be read from this picture. Each row needs to show a date and an amount.';
-  }catch(e){p.err='This picture could not be read. Try a sharper screenshot.'}
+  }catch(e){p.err=navigator.onLine?'This picture could not be read. Try a sharper screenshot.':'The photo reader needs internet the first time. Connect once and try again.'}
   p.busy=false;pendHtml();
 }
 async function addFiles(files){const imgs=[];for(const f of files){const p={name:f.name,file:f};pending.push(p);if(/^image\//.test(f.type)||/\.(png|jpe?g|webp|heic)$/i.test(f.name)){p.busy=true;imgs.push(p)}else readFile(p)}
   pendHtml();for(const p of imgs)await readImage(p)}
 function addTx(rows,src){
   if(S.sample){S.tx=[];S.sample=false}
-  const have=new Set(S.tx.map(t=>[t.date,t.amt,t.dir,(t.orig||t.desc).toLowerCase(),t.src].join('|')));let n=0;
+  const have=new Set(S.tx.map(t=>[t.date,t.amt,t.dir,(t.orig||t.desc).toLowerCase(),t.src].join('|')));for(const t of S.tx)if(t.k0)have.add(t.k0);let n=0;
   for(const r of rows){const k=[r.date,r.amt,r.dir,r.desc.toLowerCase(),src].join('|');if(have.has(k))continue;
     const ak=mkey(r.desc),al=S.alias&&S.alias[ak],nm=al||r.desc;
     const rule=r.dir==='out'&&(S.rules[mkey(nm)]||S.rules[ak]),gv=r.cat&&CATS.find(x=>x[0]===r.cat||x[1].toLowerCase()===String(r.cat).trim().toLowerCase());
@@ -794,6 +825,7 @@ function addTx(rows,src){
 function editSheet(id){
   const t=S.tx.find(t=>t.id===id);if(!t)return;
   open(hd(esc(t.desc))+'<div class="muted">'+fmtDay(t.date)+' '+t.date.slice(0,4)+' · '+esc(t.src)+' · <b style="color:var(--ink)">'+(t.dir==='in'?'+ ':'')+RM(t.amt)+'</b></div>'+
+  '<div class="row2"><label class="field">Amount (RM)<input id="eAmt" inputmode="decimal" value="'+t.amt.toFixed(2)+'"></label><label class="field">Date<input id="eDate" type="date" value="'+esc(t.date)+'"></label></div><button class="btn" data-act="saveTx" data-id="'+id+'">Save amount and date</button>'+
   '<div class="field">Category<div class="chips">'+CATS.map(([c,n])=>'<button class="chip" data-setcat="'+c+'" data-id="'+id+'" aria-pressed="'+(t.cat===c)+'">'+esc(n)+'</button>').join('')+'<button class="chip" data-act="newcat" data-id="'+id+'">＋ New category</button></div></div>'+
   '<label class="check"><input type="checkbox" id="applyAll" checked> Do the same for every “'+esc(MD.merchant(t.desc)||t.desc)+'” and remember it</label>'+
   '<p class="small muted" style="margin:0">Top-ups & repayments and Money in are left out of your spending total.</p>'+
@@ -814,38 +846,48 @@ document.addEventListener('click',e=>{
     open(hd('Rename')+'<p class="muted" style="margin:0">Now shown as: <b style="color:var(--ink);overflow-wrap:anywhere">'+esc(list[0].desc)+'</b></p><label class="field">New name<input id="rnName" maxlength="40" placeholder="e.g. Pinduoduo"></label><p class="small muted" style="margin:0">All '+list.length+(list.length>1?' payments':' payment')+' like this get the new name, and so do the same ones in future statements.</p><button class="btn primary" data-act="saveRen" data-x="'+esc(k)+'">Save name</button>')}
   else if(a==='saveRen'){const k=b.dataset.x,name=$('#rnName').value.trim();if(!name)return toast('Type the new name first.');
     const nk=mkey(name),auto=MD.categorise(name,'out','');let n=0;
-    for(const x of S.tx)if(mkey(x.desc)===k){x.orig=x.orig||x.desc;x.desc=name;n++;if(x.dir==='out'&&x.cat==='other'&&!S.rules[k]&&auto!=='other')x.cat=auto}
-    S.alias=S.alias||{};S.alias[k]=name;if(S.rules[k])S.rules[nk]=S.rules[k];view.key=null;save();close();render();toast(n+(n>1?' payments':' payment')+' renamed to '+name)}
+    S.alias=S.alias||{};S.alias[k]=name;for(const a0 in S.alias)if(mkey(S.alias[a0])===k)S.alias[a0]=name;
+    for(const x of S.tx)if(mkey(x.desc)===k){x.orig=x.orig||x.desc;S.alias[mkey(x.orig)]=name;x.desc=name;n++;if(x.dir==='out'&&x.cat==='other'&&!S.rules[k]&&auto!=='other')x.cat=auto}
+    if(S.rules[k])S.rules[nk]=S.rules[k];view.key=null;save();close();render();toast(n+(n>1?' payments':' payment')+' renamed to '+name)}
   else if(b.dataset.rvc!==undefined)setRv(b.dataset.rvc,b.dataset.c);
-  else if(b.dataset.see!==undefined){view.key=b.dataset.see;view.mode='all';view.cat=view.src='';view.q='';$('#q').value='';view.limit=200;render();$('#txCard').scrollIntoView({behavior:'smooth'})}
-  else if(b.dataset.act==='clearKey'){view.key=null;render()}
+  else if(b.dataset.see!==undefined){view.key=b.dataset.see;view.pmode=view.mode;view.mode='all';view.cat=view.src='';view.q='';$('#q').value='';view.limit=200;render();$('#txCard').scrollIntoView({behavior:'smooth'})}
+  else if(b.dataset.act==='clearKey'){view.key=null;if(view.pmode){view.mode=view.pmode;view.pmode=null}render()}
   else if(b.classList.contains('trow'))editSheet(+b.dataset.id);
   else if(b.dataset.setcat){const t=S.tx.find(t=>t.id===+b.dataset.id),c=b.dataset.setcat,k=MD.merchant(t.desc);let n=1;
-    if($('#applyAll').checked&&k){n=0;for(const x of S.tx)if(MD.merchant(x.desc)===k&&x.dir===t.dir){x.cat=c;n++}if(t.dir==='out')S.rules[k]=c}else t.cat=c;
+    if($('#applyAll').checked&&k){n=0;for(const x of S.tx)if(x===t||(MD.merchant(x.desc)===k&&x.dir===t.dir&&!(x.bill||x.tripx||x.auto||x.trip))){x.cat=c;n++}if(t.dir==='out')S.rules[k]=c}else t.cat=c;
     save();close();render();toast(n>1?n+' transactions moved to '+CN[c]:'Moved to '+CN[c])}
-  else if(b.dataset.del){const u=mark(),dx=S.tx.find(t=>t.id===+b.dataset.del);if(dx&&dx.rec){S.recSkip=S.recSkip||{};S.recSkip[dx.rec]=1}S.tx=S.tx.filter(t=>t.id!==+b.dataset.del);save();close();render();toast('Transaction deleted',u)}
+  else if(b.dataset.del){const u=mark(),dx=S.tx.find(t=>t.id===+b.dataset.del);if(dx&&dx.rec){S.recSkip=S.recSkip||{};S.recSkip[dx.rec]=1}S.tx=S.tx.filter(t=>t.id!==+b.dataset.del);if(!S.tx.length){S.sample=true;S.tx=sample()}relink();save();close();render();toast('Transaction deleted',u)}
   else if(b.dataset.unlock){const i=+b.dataset.unlock;readFile(pending[i],$('#pw'+i).value)}
   else if(a==='linkFile'){(async()=>{try{
       if(pendH&&!fh){if(await pendH.requestPermission({mode:'readwrite'})==='granted')await useHandle(pendH,true);return}
       const h=await window.showSaveFilePicker({suggestedName:'Mana Duit history.json',types:[{description:'Mana Duit history',accept:{'application/json':['.json']}}]});
       await useHandle(h,S.sample);toast('History now saves to '+h.name)}catch(e){}})()}
-  else if(a==='backup'){S.lastBackup=today;save();backupLine();
+  else if(a==='backup'){const bkDone=()=>{S.lastBackup=today;save();backupLine()};
     (async()=>{const name='Mana Duit backup '+today+'.json';let body=JSON.stringify(S);
       if(ck){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},ck,new TextEncoder().encode(body)));body=JSON.stringify({mdEnc:1,s:b64(csalt),iv:b64(iv),ct:b64(ct)})}
       const file=new File([body],name,{type:'application/json'});
-      try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Mana Duit backup'});return toast('Backup saved'+(ck?'. It opens with your passcode.':''))}}catch(e){if(e&&e.name==='AbortError')return}
-      const u=URL.createObjectURL(file),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Backup downloaded'+(ck?'. It opens with your passcode.':''))})()}
+      try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Mana Duit backup'});bkDone();return toast('Backup saved'+(ck?'. It opens with your passcode.':''))}}catch(e){if(e&&e.name==='AbortError')return}
+      const u=URL.createObjectURL(file),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);bkDone();toast('Backup downloaded'+(ck?'. It opens with your passcode.':''))})()}
   else if(a==='restore')$('#histFile').click();
   else if(a==='srcs'){const m=new Map();for(const x of S.tx)m.set(x.src,(m.get(x.src)||0)+1);
     open(hd('Remove a statement')+'<p class="muted" style="margin:0">Removes every transaction from that source, for example after a statement was read wrongly. You can upload it again afterwards.</p>'+(S.sample||!m.size?'<p class="empty">Nothing uploaded yet.</p>':[...m.entries()].map(([n,c])=>'<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto"><span class="nm">'+esc(n)+'<span class="ct small muted">'+c+' transactions</span></span><button class="btn" data-act="rmSrc" data-x="'+esc(n)+'" style="color:var(--warn)">Remove</button></div>').join('')))}
-  else if(a==='rmSrc'){const u=mark(),n=b.dataset.x,c=S.tx.filter(x=>x.src===n).length;S.tx=S.tx.filter(x=>x.src!==n);
+  else if(a==='rmSrc'){const u=mark(),n=b.dataset.x,c=S.tx.filter(x=>x.src===n).length;for(const x of S.tx)if(x.src===n&&x.rec){S.recSkip=S.recSkip||{};S.recSkip[x.rec]=1}S.tx=S.tx.filter(x=>x.src!==n);
     const live=new Set(S.tx.map(x=>mkey(x.desc)));for(const k in S.rules)if(!live.has(k))delete S.rules[k];
-    if(!S.tx.length){S.sample=true;S.tx=sample()}save();close();view.month=null;view.src='';render();toast(c+' transactions removed',u)}
+    if(!S.tx.length){S.sample=true;S.tx=sample()}relink();save();close();view.month=null;view.src='';render();toast(c+' transactions removed',u)}
   else if(a==='settings'){$('#setPanel').hidden=false;return}
   else if(a==='bkOpen'){const d=pendBk,pw=$('#bkPw').value;if(!d||!pw)return;
     (async()=>{try{const salt=ub(d.s),k=await mkKey(pw,salt),pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(d.iv)},k,ub(d.ct));const o=JSON.parse(new TextDecoder().decode(pt));
-      close();pendBk=null;loadBk(o);if(!ck){ck=k;csalt=salt;try{if(/^\d+$/.test(pw))localStorage.setItem('manaduit.pinlen',pw.length)}catch(e){}save();pwLabel();toast('Backup loaded. The same passcode now locks this app.')}}
+      close();pendBk=null;if(!loadBk(o)){pendGh=null;return}if(pendGh){S.gh=Object.assign(S.gh||{},{repo:pendGh.repo,token:pendGh.token,sha:null})}pendGh=null;if(!ck){ck=k;csalt=salt;try{if(/^\d+$/.test(pw))localStorage.setItem('manaduit.pinlen',pw.length)}catch(e){}save();pwLabel();toast('Backup loaded. The same passcode now locks this app.')}}
       catch(e){toast('Wrong passcode for this backup.')}})()}
+  else if(a==='saveTx'){const t=S.tx.find(x=>x.id===+b.dataset.id),amt=parseFloat($('#eAmt').value.replace(/[^\d.]/g,'')),date=$('#eDate').value;
+    if(!t)return;if(!amt||!/^\d{4}-\d{2}-\d{2}$/.test(date))return toast('Type an amount and choose a date.');
+    const u=mark();if(!t.k0)t.k0=[t.date,t.amt,t.dir,(t.orig||t.desc).toLowerCase(),t.src].join('|');t.amt=Math.round(amt*100)/100;t.date=date;save();close();view.month=null;render();toast('Transaction updated',u)}
+  else if(a==='gh')ghSheet();
+  else if(a==='ghOn'){const repo=$('#ghRepo').value.trim(),token=$('#ghTok').value.trim();if(!/^[^\/\s]+\/[^\/\s]+$/.test(repo.replace(/^https?:\/\/github\.com\//,'').replace(/\/+$/,''))||!token)return toast('Type the repository as name/repo and paste the token.');
+    S.gh={repo,token,on:true,sha:null,last:(S.gh||{}).last||'',err:''};b.textContent='Backing up…';ghSync().then(()=>{save();if($('#ghRepo'))ghSheet();toast(S.gh.err?'Backup did not work: '+S.gh.err:'Automatic backup is on')})}
+  else if(a==='ghOff'){if(S.gh)S.gh.on=false;save();ghLabel();close();toast('Automatic backup is off. The copy on GitHub stays there.')}
+  else if(a==='ghGet'){const repo=$('#ghRepo').value.trim(),token=$('#ghTok').value.trim();if(!repo||!token)return toast('Type the repository and paste the token first.');b.textContent='Fetching…';
+    fetch(ghUrl(repo),{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github.raw+json'}}).then(r=>{if(!r.ok)throw new Error(r.status===404?'No backup found in that repository.':r.status===401||r.status===403?'GitHub refused the token.':'GitHub answered '+r.status+'.');return r.json()}).then(d=>{if(!d||!d.mdEnc)throw new Error('That file is not a Mana Duit backup.');pendBk=d;pendGh={repo,token};open(hd('Locked backup')+'<p class="muted" style="margin:0">Enter the passcode this backup was saved with.</p><label class="field">Passcode<input type="password" id="bkPw" inputmode="numeric" autocomplete="off"></label><button class="btn primary" data-act="bkOpen">Open backup</button>')}).catch(e=>{b.textContent='Restore from GitHub';toast(e.message||'Could not reach GitHub.')})}
   else if(a==='rec')recSheet();
   else if(a==='saveRec'){const name=$('#rcName').value.trim(),amt=parseFloat($('#rcAmt').value.replace(/[^\d.]/g,'')),day=Math.min(31,Math.max(1,parseInt($('#rcDay').value)||1)),from=$('#rcFrom').value;
     if(!name||!amt)return toast('Fill in the name and the amount.');if(!/^\d{4}-\d{2}$/.test(from))return toast('Choose the starting month.');
@@ -857,31 +899,34 @@ document.addEventListener('click',e=>{
   else if(a==='saveCat'){const n=$('#ncName').value.trim();if(!n)return toast('Type a name first.');
     if(CATS.some(c=>c[1].toLowerCase()===n.toLowerCase()))return toast('That category already exists.');
     const id='c'+Date.now().toString(36);S.cats=S.cats||[];S.cats.push([id,n]);syncCats();let m=0;
-    const t=newCatFor&&S.tx.find(x=>x.id===newCatFor);if(t){const k=mkey(t.desc);for(const x of S.tx)if(mkey(x.desc)===k&&x.dir===t.dir){x.cat=id;m++}if(t.dir==='out')S.rules[k]=id}
+    const t=newCatFor&&S.tx.find(x=>x.id===newCatFor);if(t){const k=mkey(t.desc);for(const x of S.tx)if(x===t||(mkey(x.desc)===k&&x.dir===t.dir&&!(x.bill||x.tripx||x.auto||x.trip))){x.cat=id;m++}if(t.dir==='out')S.rules[k]=id}
     newCatFor=null;save();close();render();toast(m?n+' added, '+m+(m>1?' transactions':' transaction')+' moved to it':n+' added')}
-  else if(a==='rmCat'){const u=mark(),id=b.dataset.x;S.cats=(S.cats||[]).filter(c=>c[0]!==id);for(const x of S.tx)if(x.cat===id)x.cat='other';for(const k in S.rules)if(S.rules[k]===id)delete S.rules[k];syncCats();save();close();render();toast('Category removed',u)}
+  else if(a==='rmCat'){const u=mark(),id=b.dataset.x;S.cats=(S.cats||[]).filter(c=>c[0]!==id);for(const x of S.tx)if(x.cat===id)x.cat='other';for(const r of S.rec||[])if(r.cat===id)r.cat='other';for(const k in S.rules)if(S.rules[k]===id)delete S.rules[k];syncCats();save();close();render();toast('Category removed',u)}
   else if(a==='pw'){if(!canLock)return toast('Passwords need the app to be opened from its https link.');
-    open(hd(ck?'Password':'Set a password')+(ck?'<p class="muted" style="margin:0">The app is locked with a password. Your data is stored encrypted on this device.</p>':'<p class="muted" style="margin:0">The app will ask for this password every time it opens, and your data is stored encrypted on this device.</p>')+'<label class="field">'+(ck?'New passcode (numbers only)':'Passcode (numbers only)')+'<input type="password" id="pw1" inputmode="numeric" autocomplete="new-password"></label><label class="field">Type it again<input type="password" id="pw2" inputmode="numeric" autocomplete="new-password"></label><p class="small" style="margin:0;color:var(--warn);font-weight:600">There is no reset. If you forget the password, the data cannot be opened. Keep a backup.</p><button class="btn primary" data-act="pwSave">'+(ck?'Change password':'Turn on password')+'</button>'+(ck?'<button class="btn" data-act="pwLock">Lock now</button><button class="btn" data-act="pwOff">Remove password</button>':''))}
-  else if(a==='pwSave'){const p1=$('#pw1').value,p2=$('#pw2').value;if(!/^\d{4,12}$/.test(p1))return toast('Use 4 to 12 numbers.');if(p1!==p2)return toast('The two passwords do not match.');
-    setPw(p1).then(()=>{close();pwLabel();toast('Password is on')})}
+    open(hd(ck?'Password':'Set a password')+(ck?'<p class="muted" style="margin:0">The app is locked with a password. Your data is stored encrypted on this device.</p>':'<p class="muted" style="margin:0">The app will ask for this password every time it opens, and your data is stored encrypted on this device.</p>')+'<label class="field">'+(ck?'New passcode (leave empty to keep the current one)':'Passcode (numbers only)')+'<input type="password" id="pw1" inputmode="numeric" autocomplete="new-password"></label><label class="field">Type it again<input type="password" id="pw2" inputmode="numeric" autocomplete="new-password"></label><label class="field">Hint, in case you forget (optional, do not write the passcode itself)<input id="pwHint" maxlength="60" value="'+esc(getHint())+'"></label><label class="check"><input type="checkbox" id="pwKeep"'+(keepOn()?' checked':'')+'> Stay unlocked for 15 minutes after I leave the app</label><p class="small" style="margin:0;color:var(--warn);font-weight:600">There is no reset. If you forget the passcode, the data cannot be opened. Keep a backup.</p><button class="btn primary" data-act="pwSave">'+(ck?'Save':'Turn on passcode')+'</button>'+(ck?'<button class="btn" data-act="pwLock">Lock now</button><button class="btn" data-act="pwOff">Remove password</button>':''))}
+  else if(a==='pwSave'){const p1=$('#pw1').value,p2=$('#pw2').value;if(ck&&!p1&&!p2){pwPrefs();keepSess();close();return toast('Passcode settings saved')}
+    if(!/^\d{4,12}$/.test(p1))return toast('Use 4 to 12 numbers.');if(p1!==p2)return toast('The two passwords do not match.');
+    pwPrefs();setPw(p1).then(()=>{close();pwLabel();toast('Passcode is on')})}
   else if(a==='pwOff'){removePw();close();pwLabel();toast('Password removed')}
-  else if(a==='pwLock')location.reload();
+  else if(a==='pwLock'){kv('sess',null).then(()=>chain).then(()=>location.reload())}
   else if(a==='upload')uploadSheet();
   else if(a==='close')close();
   else if(a==='pick')$('#file').click();
-  else if(a==='import'){let n=0,f=0;for(const p of pending)if(p.rows&&p.rows.length){n+=addTx(p.rows,p.src||'My statement');f++}
+  else if(a==='import'){let n=0,f=0;for(const p of pending)if(p.rows&&p.rows.length){if(p.guess&&p.guess!=='My statement'&&p.src&&p.src!==p.guess){S.srcAlias=S.srcAlias||{};S.srcAlias[p.guess]=p.src}n+=addTx(p.rows,p.src||'My statement');f++}
     save();close();view.month=null;view.cat=view.src='';render();{const d=bkDays(),stale=n&&(d===null||d>14);toast(n?n+' transactions added from '+f+(f>1?' files':' file')+(stale?'. No recent backup.':''):'Nothing new. These transactions were already added.',stale?()=>document.querySelector('#setPanel [data-act=backup]').click():null,'Back up now')}if(window.MDT)setTimeout(window.MDT.checkBills,600);scrollTo({top:0,behavior:'smooth'})}
   else if(a==='paste'){const rows=MD.parseLines($('#pasteTxt').value.split(/\r?\n/),{today});
     if(!rows.length)return toast('No lines with a date and an amount found.');
     const n=addTx(rows,$('#pasteSrc').value.trim()||'Pasted');save();close();view.month=null;render();toast(n+' transactions added');if(window.MDT)setTimeout(window.MDT.checkBills,600)}
   else if(a==='manual'){const amt=parseFloat($('#mAmt').value.replace(/[^\d.]/g,'')),desc=$('#mDesc').value.trim(),date=$('#mDate').value;
     if(!amt||!desc||!date)return toast('Fill in the date, amount and what it was.');
-    addTx([{date,desc,amt,dir:'out'}],$('#mSrc').value.trim()||'Cash');save();close();view.month=date.slice(0,7);render();toast('Added')}
+    const src=$('#mSrc').value.trim()||'Cash';let n=addTx([{date,desc,amt,dir:'out'}],src);
+    if(!n){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Add it anyway';return toast('The same entry is already there for that day.')}S.tx.push({id:S.seq++,date,desc,amt:Math.round(amt*100)/100,dir:'out',src,cat:S.rules[mkey(desc)]||MD.categorise(desc,'out',src)})}
+    save();close();view.mode='m';view.month=date.slice(0,7);render();toast('Added');if(window.MDT)setTimeout(window.MDT.checkBills,600)}
   else if(a==='budget')open(hd('Monthly budget')+'<label class="field">How much do you want to spend in a month? (RM)<input id="bAmt" inputmode="decimal" value="'+(S.budget||'')+'" placeholder="e.g. 3000"></label><button class="btn primary" data-act="saveBudget">Save budget</button>'+(S.budget?'<button class="btn" data-act="noBudget">Remove budget</button>':''));
   else if(a==='saveBudget'){const v=parseFloat($('#bAmt').value.replace(/[^\d.]/g,''));if(!v)return toast('Type an amount first.');S.budget=v;save();close();render()}
   else if(a==='noBudget'){S.budget=null;save();close();render()}
   else if(a==='copy'){navigator.clipboard.writeText(csv()).then(()=>toast('Copied. Paste it into Excel or Google Sheets.'),()=>toast('Copying was blocked by the browser.'))}
-  else if(a==='clear'){const u=mark();S=Object.assign({},S,{tx:[],rules:{},budget:null,sample:true,seq:1});S.tx=sample();save();view.month=null;view.cat=view.src='';render();toast('Spending data cleared',u)}
+  else if(a==='clear'){const u=mark();S=Object.assign({},S,{tx:[],rules:{},alias:{},budget:null,sample:true,rec:[],recSkip:{}});S.tx=sample();relink();save();view.month=null;view.cat=view.src='';render();toast('Spending data cleared',u)}
 });
 document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='q'){view.q=t.value;view.limit=40;list(S.tx.filter(inView))}
@@ -904,7 +949,8 @@ function genRec(){const rs=S.rec||[];if(!rs.length)return 0;let n=0;const have=n
       if(d<=today&&!have.has(k)&&!skip[k]){if(S.sample){S.tx=[];S.sample=false}S.tx.push({id:S.seq++,date:d,desc:r.name,amt:r.amt,dir:'out',src:r.src||'Monthly payment',cat:r.cat,rec:k});n++}
       if(++m>12){m=1;y++}}}
   if(n)save();return n}
-function setRv(k,c){const u=mark();let n=0;for(const x of S.tx)if(x.dir==='out'&&mkey(x.desc)===k){x.cat=c;n++}S.rules[k]=c;save();render();toast(n+(n>1?' payments':' payment')+' set to '+CN[c],u)}
+const relink=()=>{if(window.MDT&&window.MDT.relink)window.MDT.relink()};
+function setRv(k,c){const u=mark();let n=0;for(const x of S.tx)if(x.dir==='out'&&mkey(x.desc)===k&&!(x.bill||x.tripx||x.auto||x.trip)){x.cat=c;n++}S.rules[k]=c;save();render();toast(n+(n>1?' payments':' payment')+' set to '+CN[c],u)}
 function recSheet(){syncCats();const rs=S.rec||[];
   open(hd('Monthly payments')+'<p class="muted" style="margin:0">For fixed payments that repeat every month, like rent, a car loan or insurance. The app adds each one by itself on its day, every month.</p>'+
   (rs.length?'<div>'+rs.map(r=>'<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto auto"><span class="nm">'+esc(r.name)+'<span class="ct small muted">Day '+r.day+' · '+esc(CN[r.cat]||'Other')+' · since '+mLabel(r.from)+'</span></span><span>'+RM(r.amt)+'</span><button class="btn ghost" data-act="rmRec" data-x="'+esc(r.id)+'" aria-label="Stop this monthly payment" style="min-height:36px;padding:4px 10px">✕</button></div>').join('')+'<p class="small muted" style="margin:6px 0 0">Total '+RM(rs.reduce((a,r)=>a+r.amt,0))+' a month. Stopping one keeps the months already recorded.</p></div>':'')+
@@ -915,21 +961,27 @@ function recSheet(){syncCats();const rs=S.rec||[];
   '<p class="small muted" style="margin:0">If this payment also shows in a statement you upload, it would be counted twice. Use this only for payments your statements do not show.</p>')}
 const bkDays=()=>S.lastBackup?Math.round((new Date(today)-new Date(S.lastBackup))/864e5):null;
 function backupLine(){const d=bkDays(),el=$('#bkLine');if(!el)return;el.textContent=S.sample&&!(S.trips||[]).some(t=>!t.sample&&t.exp.length)?'':d===null?'No backup yet. Open Settings and tap Save a backup.':d===0?'Last backup: today.':'Last backup: '+d+(d===1?' day ago.':' days ago.');el.style.color=d===null||d>14?'var(--warn)':'var(--muted)'}
+const getHint=()=>{try{return localStorage.getItem('manaduit.hint')||''}catch(e){return''}};
+function pwPrefs(){try{const h=$('#pwHint'),k=$('#pwKeep');if(h){if(h.value.trim())localStorage.setItem('manaduit.hint',h.value.trim());else localStorage.removeItem('manaduit.hint')}if(k){if(k.checked)localStorage.setItem('manaduit.keep','1');else localStorage.removeItem('manaduit.keep')}}catch(e){}}
 function pwLabel(){$('#pwBtn').textContent=ck?'Password settings':'Set password'}
-let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(ck&&hidAt&&Date.now()-hidAt>120000)location.reload()});
+let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();keepSess()}else if(ck&&hidAt&&Date.now()-hidAt>(keepOn()?KEEP:120000)&&$('#scrim').hidden)chain.then(()=>location.reload())});
 function setTab(t){try{localStorage.setItem('manaduit.tab',t)}catch(e){}$('#tabSpend').hidden=t!=='spend';$('#tabTravel').hidden=t!=='travel';$('#tabBills').hidden=t!=='bills';
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
   const f=$('#fab');if(t==='spend'){delete f.dataset.t;f.dataset.act='upload';f.textContent='＋ Add statement';render()}
   else{delete f.dataset.act;f.dataset.t='addexp';f.textContent=t==='bills'?'＋ Add a bill':'＋ Add expense';if(window.MDT)window.MDT.show(t)}}
 document.addEventListener('click',e=>{const b=e.target.closest('.tabs button');if(b)setTab(b.dataset.tab)});
 window.MDA={mark,ready:false,setTab:t=>setTab(t),ocr:ocrText,get S(){return S},render:()=>render(),save,open,close,toast:(m,u)=>toast(m,u),esc,RM,rm,today,hd,loadScript,MN};
-function boot2(){genRec();render();backupLine();pwLabel();let t='spend';try{t=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}setTab(t);window.MDA.ready=true;if(window.MDT&&window.MDT.boot)window.MDT.boot()}
+function boot2(){genRec();render();backupLine();ghLabel();pwLabel();let t='spend';try{t=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}setTab(t);window.MDA.ready=true;if(window.MDT&&window.MDT.boot)window.MDT.boot()}
 function start(hot){
-  if(canLock&&hasLock()){$('#lock').hidden=false;
-    let pin='',len=0,busy=false;try{len=+localStorage.getItem('manaduit.pinlen')||0}catch(e){}
+  if(canLock&&hasLock()&&keepOn()&&!start.tried){start.tried=true;
+    return kv('sess').then(o=>o&&o.k&&Date.now()-o.t<KEEP?openWith(o.k).then(d=>{S=Object.assign(S,d);if(!S.tx.length){S.sample=true;S.tx=sample()}boot2();afterStart();keepSess()}):Promise.reject()).catch(()=>start(hot))}
+  if(canLock&&hasLock()){$('#lock').hidden=false;const behind=[...document.body.children].filter(el=>el.id!=='lock'&&el.id!=='toast'&&el.tagName!=='SCRIPT'&&el.tagName!=='STYLE');behind.forEach(el=>el.inert=true);start.free=()=>behind.forEach(el=>el.inert=false);
+    let pin='',len=0,busy=false,fails=0;try{len=+localStorage.getItem('manaduit.pinlen')||0}catch(e){}
     const dots=()=>{$('#dots').innerHTML=len?Array.from({length:len},(_,i)=>'<i'+(i<pin.length?'':' class="e"')+'></i>').join(''):Array.from({length:pin.length},()=>'<i></i>').join('')};
     const tryIt=pw=>{if(busy||!pw)return;busy=true;$('#lockErr').textContent='';
-      unlock(pw).then(d=>{S=Object.assign(S,d);if(!S.tx.length){S.sample=true;S.tx=sample()}$('#lock').hidden=true;$('#lockPw').value='';boot2();afterStart()},()=>{busy=false;pin='';dots();$('#lockErr').textContent='Wrong passcode. Try again.'})};
+      unlock(pw).then(d=>{S=Object.assign(S,d);if(!S.tx.length){S.sample=true;S.tx=sample()}$('#lock').hidden=true;start.free();$('#lockPw').value='';boot2();afterStart()},()=>{busy=false;pin='';dots();fails++;$('#lockErr').textContent='Wrong passcode. Try again.';if(fails>=3){const h=getHint();if(h)$('#lockHint').textContent='Hint: '+h;$('#forgot').hidden=false}})};
+    $('#forgot').addEventListener('click',()=>{$('#forgotBox').hidden=false});
+    $('#eraseBtn').addEventListener('click',e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to erase everything';return}kv('sess',null);try{for(const k of[LKEY,KEY,'manaduit.pinlen','manaduit.hint','manaduit.keep','manaduit.seen'])localStorage.removeItem(k)}catch(x){}location.reload()});
     dots();
     $('#pad').addEventListener('click',e=>{const k=e.target.closest('button');if(!k||busy)return;const v=k.dataset.k;
       if(v==='del')pin=pin.slice(0,-1);else if(v==='ok')return tryIt(pin);else if(pin.length<12)pin+=v;
@@ -938,7 +990,7 @@ function start(hot){
     $('#lockForm').addEventListener('submit',e=>{e.preventDefault();tryIt($('#lockPw').value)});
     return}
   load(hot);boot2();afterStart()}
-const VER=23;
+const VER=24;
 function checkUpd(){fetch('version.json?_='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j&&j.v>VER){$('#updBar').hidden=false;$('#updBtn').onclick=()=>location.replace(location.pathname+'?v='+j.v)}}).catch(()=>{})}
 checkUpd();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 document.querySelectorAll('details[data-fold]').forEach(d=>{try{d.open=localStorage.getItem('manaduit.fold.'+d.dataset.fold)==='1'}catch(e){}d.addEventListener('toggle',()=>{try{localStorage.setItem('manaduit.fold.'+d.dataset.fold,d.open?'1':'0')}catch(e){}})});
@@ -949,15 +1001,16 @@ function welcome(){let seen=true;try{seen=!!localStorage.getItem('manaduit.seen'
    '<li><span class="n">1</span><div><b>'+(safari?'Put it on your Home Screen':'Open it from your Home Screen icon')+'</b><div class="small muted">'+(safari?'Tap Share, then Add to Home Screen, and always open it from that icon.':'Always use the same icon, so your data is in one place.')+'</div></div></li>'+
    '<li><span class="n">2</span><div><b>Set a passcode</b><div class="small muted">Optional. It locks the app and encrypts your data.</div><button class="btn" data-act="pw" style="margin-top:6px">Set passcode</button></div></li>'+
    '<li><span class="n">3</span><div><b>Add your first statement</b><div class="small muted">A PDF, CSV or screenshot from your bank, TnG or ShopeePay.</div><button class="btn primary" data-act="upload" style="margin-top:6px">Add statement</button></div></li></ol>'+
-   '<p class="small muted" style="margin:0">Moving from another phone?</p><button class="btn" data-act="restore">Load a backup</button><button class="btn" data-act="close">Look around first</button>',true);
+   '<p class="small muted" style="margin:0">Moving from another phone?</p><button class="btn" data-act="restore">Load a backup file</button><button class="btn" data-act="gh">Restore from GitHub</button><button class="btn" data-act="close">Look around first</button>',true);
   try{localStorage.setItem('manaduit.seen','1')}catch(e){}}
-function afterStart(){setTimeout(welcome,400);if(navigator.standalone===false&&/iPhone|iPad|iPod/.test(navigator.userAgent))$('#safariNote').hidden=false;fileStatus();if(canFS)idb('readonly').then(async h=>{if(!h||!h.queryPermission)return;if(await h.queryPermission({mode:'readwrite'})==='granted')useHandle(h,true);else{pendH=h;fileStatus()}})}
+function warm(){try{if(!navigator.onLine||(navigator.connection&&navigator.connection.saveData)||localStorage.getItem('manaduit.warm')===String(VER))return;localStorage.setItem('manaduit.warm',VER);for(const f of['lib/tesseract/tesseract.min.js','lib/tesseract/worker.min.js','lib/tesseract/tesseract-core-simd-lstm.wasm.js','lib/tesseract/eng.traineddata.gz','lib/pdf.min.js','lib/pdf.worker.min.js','lib/xlsx.full.min.js'])fetch(f).catch(()=>{})}catch(e){}}
+function afterStart(){setTimeout(welcome,400);setTimeout(warm,8000);if(navigator.standalone===false&&/iPhone|iPad|iPod/.test(navigator.userAgent))$('#safariNote').hidden=false;fileStatus();if(canFS)idb('readonly').then(async h=>{if(!h||!h.queryPermission)return;if(await h.queryPermission({mode:'readwrite'})==='granted')useHandle(h,true);else{pendH=h;fileStatus()}})}
 const H=window.claude&&window.claude.hot;
 if(H&&H.snapshot)H.snapshot(()=>S);
 if(H&&H.ready)H.ready(start);else start(H&&H.data||{});
 })();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
-<script src="travel.js?v=23"></script>
+<script src="travel.js?v=24"></script>
 </body>
 </html>

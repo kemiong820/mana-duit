@@ -27,12 +27,20 @@ const day=d=>{const x=new Date(d+'T00:00:00');return x.getDate()+' '+A.MN[x.getM
 function parts(t,e){const m=val(e),all=ids(t),sp=(e.split&&e.split.length?e.split:all).filter(i=>all.includes(i)),o={};
   if(e.shares){let s=0;for(const i of sp)s+=+e.shares[i]||0;for(const i of sp)o[i]=s?m*(+e.shares[i]||0)/s:0}else for(const i of sp)o[i]=m/sp.length;return o}
 const SMAP={food:'food',transport:'transport',stay:'fun',shopping:'shopping',fun:'fun',other:'other'};
-function pushShare(t){const S=A.S;if(S.sample){S.tx=[];S.sample=false}
+function hideRow(x,e){if(x.cat!=='moved'){x.pcat=x.cat;x.cat='moved'}x.tripx=e.id}
+function showRow(x){if(x.cat==='moved')x.cat=x.pcat||MD.categorise(x.desc,x.dir,x.src);delete x.pcat;delete x.tripx;delete x.bill}
+function pushShare(t,quiet){const S=A.S;if(S.sample){S.tx=[];S.sample=false}
+  const old=new Map(S.tx.filter(x=>x.trip===t.id&&x.exp).map(x=>[x.exp,x]));
   S.tx=S.tx.filter(x=>x.trip!==t.id);let n=0,sum=0;
+  for(const x of S.tx)if(x.tripx&&!t.exp.some(e=>e.id===x.tripx&&e.txId===x.id)&&!allTrips().some(z=>z!==t&&z.exp.some(e=>e.id===x.tripx)))showRow(x);
   for(const e of t.exp){const p=r2(parts(t,e).me||0);
-    if(e.txId){const x=S.tx.find(z=>z.id===e.txId);if(x)x.cat='moved'}
-    if(p<0.005)continue;S.tx.push({id:S.seq++,date:e.date,desc:e.desc+' (my share)',amt:p,dir:'out',src:'Trip: '+t.name,cat:SMAP[e.cat]||'other',trip:t.id});n++;sum+=p}
-  t.pushed=A.today;A.save();render();A.toast(n+' items, '+RM(sum)+', added to My spending')}
+    if(e.txId){const x=S.tx.find(z=>z.id===e.txId);if(x)hideRow(x,e);else e.txId=null}
+    if(p<0.005)continue;const o=old.get(e.id);S.tx.push({id:S.seq++,date:e.date,desc:o?o.desc:e.desc+' (my share)',amt:p,dir:'out',src:'Trip: '+t.name,cat:o?o.cat:SMAP[e.cat]||'other',trip:t.id,exp:e.id});n++;sum+=p}
+  t.pushed=A.today;A.save();render();if(!quiet)A.toast(n+' items, '+RM(sum)+', added to My spending')}
+/* After transactions are removed in Spending: drop dead links and put bill shares back. */
+function relink(){const S=A.S,live=new Set(S.tx.map(x=>x.id));
+  for(const t of allTrips())for(const e of t.exp){if(e.txId&&!live.has(e.txId)){e.txId=null;if(e.use==='full')e.use=null}}
+  const b=allTrips().find(t=>t.bills);if(b)for(const e of b.exp)if(e.use!=='full'&&!S.tx.some(z=>z.bill===e.id&&z.auto))syncBill(b,e)}
 function calc(t){
   const owes={},paid={},back={};for(const i of ids(t))owes[i]=paid[i]=back[i]=0;
   let total=0;
@@ -48,7 +56,7 @@ function render(){
   const t=trip(),c=calc(t),ts=trips(),host=$('#tabTravel');if(!host)return;
   const due=t.people.reduce((s,p)=>s+c.bal[p.id],0),backAll=t.people.reduce((s,p)=>s+c.back[p.id],0);
   let h='<header class="hero"><div class="hero-in"><div class="top"><div class="months" style="flex-wrap:wrap"><select id="tripSel" aria-label="Trip">'+ts.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===t.id?' selected':'')+'>'+esc(x.name)+(x.done?' (finished)':'')+'</option>').join('')+'</select><button data-t="newtrip" style="padding:0 12px">New trip</button><button data-t="tripset" style="padding:0 12px">Settings</button></div></div>'+
-    '<div><div class="eyebrow">'+(due>=0?'Friends still owe you':'You owe your friends')+'</div><p class="total"><small>RM</small>'+rm(Math.abs(due))+'</p></div>'+
+    '<p class="small" style="margin:0;color:var(--hero-muted)">Trips with friends, in another currency.</p><div><div class="eyebrow">'+(due>=0?'Friends still owe you':'You owe your friends')+'</div><p class="total"><small>RM</small>'+rm(Math.abs(due))+'</p></div>'+
     '<p class="heroline">Trip total <b>'+RM(c.total)+'</b> · your own share <b>'+RM(c.owes.me)+'</b><br>Paid back so far <b>'+RM(backAll)+'</b></p></div></header><main class="wrap">';
   if(t.sample)h+='<div class="card banner"><p><b>This is a sample trip.</b> <span class="muted">Start your own trip and the sample disappears.</span></p><button class="btn primary" data-t="newtrip">Start a trip</button></div>';
   h+='<div class="grid">';
@@ -76,10 +84,10 @@ function render(){
 }
 
 /* Everyday split bills */
-function syncBill(t,e){const S=A.S;S.tx=S.tx.filter(z=>!(z.bill===e.id&&z.auto));if(e.use==='full')return;
+function syncBill(t,e){const S=A.S,o=S.tx.find(z=>z.bill===e.id&&z.auto);S.tx=S.tx.filter(z=>!(z.bill===e.id&&z.auto));if(e.use==='full')return;
   const my=r2(parts(t,e).me||0);if(my<0.005)return;if(S.sample){S.tx=[];S.sample=false}
-  S.tx.push({id:S.seq++,date:e.date,desc:e.desc+' (my share)',amt:my,dir:'out',src:'Split bill',cat:SMAP[e.cat]||'food',bill:e.id,auto:true})}
-function unsyncBill(e){const S=A.S;S.tx=S.tx.filter(z=>!(z.bill===e.id&&z.auto));for(const z of S.tx)if(z.bill===e.id){delete z.bill;if(z.cat==='moved')z.cat='other'}}
+  S.tx.push({id:S.seq++,date:e.date,desc:e.desc+' (my share)',amt:my,dir:'out',src:'Split bill',cat:o?o.cat:SMAP[e.cat]||'food',bill:e.id,auto:true})}
+function unsyncBill(e){const S=A.S;S.tx=S.tx.filter(z=>!(z.bill===e.id&&z.auto));for(const z of S.tx)if(z.bill===e.id)showRow(z)}
 let bq=[];
 function checkBills(){const t=billsTrip(),S=A.S;if(S.sample||!t.exp.length)return;bq=[];
   const words=d=>new Set(d.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=4)),taken=new Set();
@@ -102,12 +110,12 @@ function renderBills(){
   const card=r=>'<div class="bill"><button class="xrow" data-t="editexp" data-x="'+esc(r.e.id)+'"><span class="nm">'+esc(r.e.desc)+'</span><span class="am">'+RM(val(r.e))+'</span><span class="mt">'+day(r.e.date)+' · your share '+RM(r.pt.me||0)+(r.e.txId?(r.e.use==='full'?' · statement counts in full':' · matched to statement'):'')+'</span></button>'+
     r.who.map(i=>{const pd=r.e.paid&&r.e.paid[i];return'<div class="orow"><div class="who"><span class="nm">'+esc(nameOf(t,i))+'</span> <span class="muted">'+RM(r.pt[i])+'</span></div><button class="'+(pd?'pill ok':'btn')+'" data-t="bpaid" data-x="'+esc(r.e.id)+'|'+esc(i)+'" style="min-height:38px;padding:6px 14px">'+(pd?'Paid ✓':'Mark paid')+'</button></div>'}).join('')+
     (r.who.length?'<button class="linkbtn" style="color:var(--accent)" data-t="bcopy" data-x="'+esc(r.e.id)+'">Copy amounts to send</button>':'<p class="small muted" style="margin:6px 0 0">Only you on this bill.</p>')+'</div>';
-  host.innerHTML='<header class="hero"><div class="hero-in"><div><div class="eyebrow">Still to be paid back to you</div><p class="total"><small>RM</small>'+rm(due)+'</p></div><p class="heroline">'+(open.length?'<b>'+open.length+'</b> '+(open.length>1?'bills':'bill')+' waiting · <b>'+per.size+'</b> '+(per.size>1?'people':'person'):'Nobody owes you anything right now')+'</p>'+
+  host.innerHTML='<header class="hero"><div class="hero-in"><p class="small" style="margin:0;color:var(--hero-muted)">Everyday meals and bills you paid first, in RM.</p><div><div class="eyebrow">Still to be paid back to you</div><p class="total"><small>RM</small>'+rm(due)+'</p></div><p class="heroline">'+(open.length?'<b>'+open.length+'</b> '+(open.length>1?'bills':'bill')+' waiting · <b>'+per.size+'</b> '+(per.size>1?'people':'person'):'Nobody owes you anything right now')+'</p>'+
     '<div class="row2"><button class="btn big" data-t="addscan" style="background:var(--pop);border-color:var(--pop);color:#13231F">Scan a receipt</button><button class="btn big" data-t="addmanual" style="background:transparent;color:var(--hero-ink);border-color:#ffffff50">Type it in</button></div></div></header><main class="wrap">'+
     (!t.exp.length?'<div class="card banner"><p><b>For meals and bills you pay first.</b> <span class="muted">Scan the receipt, choose who had what, and tick people off as they pay you back. Your own share goes into My spending by itself.</span></p></div>':'')+
     '<div class="grid">'+(per.size?'<section class="card span2"><h2>Who owes you</h2>'+[...per.entries()].sort((a,b)=>b[1]-a[1]).map(([i,v])=>'<div class="orow"><div class="who"><span class="nm">'+esc(nameOf(t,i))+'</span></div><div class="rt"><span class="pill">'+RM(v)+'</span><button class="btn" data-t="bremind" data-x="'+esc(i)+'" style="min-height:38px;padding:6px 14px">Copy reminder</button><button class="btn" data-t="bpaidall" data-x="'+esc(i)+'" style="min-height:38px;padding:6px 14px">Paid everything</button></div></div>').join('')+'</section>':'')+
     (open.length?'<section class="card span2"><h2>Waiting to be paid</h2>'+open.map(card).join('')+'</section>':'')+
-    (done.length?'<details class="card fold span2"><summary><span><h2>Settled</h2><span class="small muted">'+done.length+(done.length>1?' bills':' bill')+'</span></span></summary>'+done.map(card).join('')+'</details>':'')+'</div></main>';
+    '<p class="span2" style="margin:0"><button class="linkbtn" style="color:var(--accent)" data-t="bppl">Manage names</button></p>'+(done.length?'<details class="card fold span2"><summary><span><h2>Settled</h2><span class="small muted">'+done.length+(done.length>1?' bills':' bill')+'</span></span></summary>'+done.map(card).join('')+'</details>':'')+'</div></main>';
 }
 function show(tab){ctx=tab==='bills'?'bills':'travel';if(tab==='bills'||tab==='travel')render()}
 function chooser(){if(needTrip())return;const t=trip();
@@ -116,7 +124,7 @@ function boot(){let st='';try{st=localStorage.getItem('manaduit.start')||''}catc
   const viaLink=location.hash==='#add'||/[?&]add=1/.test(location.search);
   if(!viaLink&&st!=='add')return;
   const act=trips().filter(t=>!t.sample&&!t.done);if(!act.length)return; // no trip running: open normally
-  if(!act.includes(trip()))A.S.tripId=act[act.length-1].id;
+  if(!act.some(z=>z.id===A.S.tripId))A.S.tripId=act[act.length-1].id;
   if(!$('#lock').hidden||!$('#scrim').hidden)return;
   A.setTab('travel');chooser();if(viaLink)try{history.replaceState(null,'',location.pathname)}catch(e){}}
 function needTrip(){if(trip().sample){tripSheet();A.toast('Start your trip first, then add expenses.');return true}return false}
@@ -129,6 +137,9 @@ function tripSheet(){
   '<button class="btn primary" data-t="savetrip">Start trip</button>');
 }
 const startPref=()=>{try{return localStorage.getItem('manaduit.start')==='add'}catch(e){return false}};
+const fixSplits=t=>{const all=ids(t);for(const e of t.exp)if(!e.split||!e.split.length)e.split=all.slice()};
+function pplSheet(){const t=billsTrip();
+  A.open(A.hd('People')+'<p class="muted" style="margin:0">Names you can pick when adding a bill. Tap a name to remove it. Names already on a bill stay.</p><div class="chips">'+(t.people.length?t.people.map(p=>'<button class="chip" data-t="rmperson" data-x="'+esc(p.id)+'">'+esc(p.name)+' ✕</button>').join(''):'<span class="muted">No names yet.</span>')+'</div><div class="row2" style="grid-template-columns:2fr 1fr"><input id="sAdd" class="plain" maxlength="30" placeholder="Add a name" aria-label="New name"><button class="btn" data-t="addperson">Add</button></div>')}
 function setSheet(){const t=trip();
   A.open(A.hd('Trip settings')+'<label class="field">Trip name<input id="sName" value="'+esc(t.name)+'"></label>'+
   '<div class="field">Friends<div class="chips">'+t.people.map(p=>'<button class="chip" data-t="rmperson" data-x="'+esc(p.id)+'">'+esc(p.name)+' ✕</button>').join('')+'</div></div>'+
@@ -185,7 +196,7 @@ function findPairs(t){
   const words=d=>new Set(d.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=4)),cand=[];
   for(const e of t.exp){if(e.cur==='MYR'||e.myr!=null||e.by!=='me'||!e.rate)continue;
     const est=e.amt*e.rate,d0=new Date(e.date+'T00:00:00').getTime(),ew=words(e.desc);
-    for(const x of A.S.tx){if(x.dir!=='out'||used.has(x.id))continue;
+    for(const x of A.S.tx){if(x.dir!=='out'||used.has(x.id)||x.trip||x.auto||x.bill)continue;
       const dd=(new Date(x.date+'T00:00:00').getTime()-d0)/864e5;if(dd<-1||dd>5)continue;
       const diff=Math.abs(x.amt-est)/est;if(diff>0.08)continue;
       let sc=diff+Math.abs(dd)*0.01;for(const w of words(x.desc))if(ew.has(w)){sc-=0.05;break}
@@ -266,7 +277,7 @@ function receipt(text,today){
 }
 let rc=null;
 function itemsSheet(){
-  const t=trip(),P=ids(t),cur=ed.cur;
+  const t=trip(),P=ids(t).filter(q=>!rc.pool||rc.pool.includes(q)||rc.items.some(it=>it.who.includes(q))),cur=ed.cur;
   A.open(A.hd('Who had what')+'<p class="muted" style="margin:0">'+(rc.manual?'Type each item and its price, then tap names off for anyone who did not have it.':'Tap names off for anyone who did not have that item. Fix any name or price the scan got wrong.')+(rc.total!==null?' Bill total: <b style="color:var(--ink)">'+esc(fx(rc.total,cur))+'</b>.':'')+'</p>'+
   rc.items.map((it,i)=>'<div class="irow"><div class="row2" style="grid-template-columns:2fr 1fr"><input data-in="'+i+'" aria-label="Item name" placeholder="Item '+(i+1)+'" value="'+esc(it.n)+'"><input data-ip="'+i+'" id="ip'+i+'" aria-label="Price" inputmode="decimal" placeholder="Price" value="'+esc(it.p||'')+'"></div><div class="chips">'+P.map(q=>'<button class="chip sm" data-t="iwho" data-x="'+i+'|'+esc(q)+'" aria-pressed="'+it.who.includes(q)+'">'+esc(nameOf(t,q))+'</button>').join('')+'</div></div>').join('')+
   '<button class="btn" data-t="iadd">＋ Add an item</button>'+
@@ -317,10 +328,11 @@ document.addEventListener('click',e=>{
     const nt={id:uid(),name:name.slice(0,50),cur,rate:cur==='MYR'?1:rate,rateOn:rate?A.today:'',people,exp:[],pay:[]};
     S.trips=allTrips().filter(z=>!z.sample);S.trips.push(nt);S.tripId=nt.id;A.close();done();
     if(!nt.rate)fetchRate(cur).then(v=>{nt.rate=v;nt.rateOn=A.today;done();A.toast('Rate set: 1 '+cur+' = RM '+(+v.toPrecision(5)))},()=>A.toast('Set the exchange rate before adding expenses.'))}
-  else if(a==='addperson'){const n=$('#sAdd').value.trim();if(!n)return;t.people.push({id:uid(),name:n.slice(0,30)});t.name=$('#sName').value.trim()||t.name;done();setSheet()}
-  else if(a==='rmperson'){if(t.exp.some(z=>z.by===x||(z.split&&z.split.includes(x)))||t.pay.some(z=>z.from===x)||t.exp.some(z=>!z.split))return A.toast('This friend is part of recorded expenses, so cannot be removed.');
-    t.people=t.people.filter(p=>p.id!==x);done();setSheet()}
-  else if(a==='saveset'){t.done=$('#sDone').checked;try{if($('#sStart').checked)localStorage.setItem('manaduit.start','add');else localStorage.removeItem('manaduit.start')}catch(e){}t.name=$('#sName').value.trim()||t.name;const n=$('#sAdd').value.trim();if(n)t.people.push({id:uid(),name:n.slice(0,30)});A.close();done()}
+  else if(a==='addperson'){const n=$('#sAdd').value.trim();if(!n)return;fixSplits(t);t.people.push({id:uid(),name:n.slice(0,30)});if($('#sName'))t.name=$('#sName').value.trim()||t.name;done();t.bills?pplSheet():setSheet()}
+  else if(a==='bppl')pplSheet();
+  else if(a==='rmperson'){fixSplits(t);if(t.exp.some(z=>z.by===x||(z.split&&z.split.includes(x)))||t.pay.some(z=>z.from===x))return A.toast('This person is part of recorded expenses, so cannot be removed.');
+    t.people=t.people.filter(p=>p.id!==x);done();t.bills?pplSheet():setSheet()}
+  else if(a==='saveset'){t.done=$('#sDone').checked;try{if($('#sStart').checked)localStorage.setItem('manaduit.start','add');else localStorage.removeItem('manaduit.start')}catch(e){}t.name=$('#sName').value.trim()||t.name;const n=$('#sAdd').value.trim();if(n){fixSplits(t);t.people.push({id:uid(),name:n.slice(0,30)})}A.close();done()}
   else if(a==='deltrip'){const u=A.mark();S.trips=allTrips().filter(z=>z.id!==t.id);S.tripId=null;A.close();done();A.toast('Trip deleted',u)}
   else if(a==='xaddp'){const n=$('#xNew').value.trim();if(!n)return;grab();keepShares();const sel=[...document.querySelectorAll('[data-t="xsplit"][aria-pressed="true"]')].map(z=>z.dataset.x);
     let pp=t.people.find(q=>q.name.toLowerCase()===n.toLowerCase());if(!pp){pp={id:uid(),name:n.slice(0,30)};t.people.push(pp)}ed.split=[...new Set([...sel,pp.id])];A.save();expSheet(null,true)}
@@ -330,7 +342,7 @@ document.addEventListener('click',e=>{
     navigator.clipboard.writeText('Hi '+nameOf(t,x)+', a quick reminder for '+RM(sum)+':\n'+ls.join('\n')+'\nThanks!').then(()=>A.toast('Reminder copied. Paste it into WhatsApp.'),()=>A.toast('Copying was blocked by the browser.'))}
   else if(a==='bcopy'){const e=t.exp.find(z=>z.id===x),pt=parts(t,e);navigator.clipboard.writeText(e.desc+' ('+day(e.date)+'), total '+RM(val(e))+'\n'+Object.keys(pt).filter(i=>i!=='me'&&pt[i]>0.004).map(i=>nameOf(t,i)+': '+RM(pt[i])+(e.paid&&e.paid[i]?' (paid)':'')).join('\n')).then(()=>A.toast('Copied. Paste it into WhatsApp.'),()=>A.toast('Copying was blocked by the browser.'))}
   else if(a==='buse'){const m=bq.shift();if(m){const tx=A.S.tx.find(z=>z.id===m.x),e=billsTrip().exp.find(z=>z.id===m.e);
-      if(tx&&e){if(x==='share'){tx.cat='moved';tx.bill=e.id;e.txId=tx.id;e.use=null;syncBill(billsTrip(),e)}
+      if(tx&&e){if(x==='share'){if(tx.cat!=='moved'){tx.pcat=tx.cat;tx.cat='moved'}tx.bill=e.id;e.txId=tx.id;e.use=null;syncBill(billsTrip(),e)}
         else if(x==='full'){e.use='full';e.txId=tx.id;tx.bill=e.id;A.S.tx=A.S.tx.filter(z=>!(z.bill===e.id&&z.auto))}
         else{e.nomatch=(e.nomatch||[]).concat(tx.id)}}
       A.save()}
@@ -341,13 +353,14 @@ document.addEventListener('click',e=>{
   else if(a==='pushshare'){if(!needTrip())pushShare(t)}
   else if(a==='scan')$('#xImg').click();
   else if(a==='pick'){$('#xAmt').value=x;prev()}
-  else if(a==='items'){grab();const all=ids(t),tot=num(ed.amt)||null;
-    if(!rc)rc={items:[{n:'',p:0,who:all},{n:'',p:0,who:all}],extra:0,total:tot,taxNames:[],manual:true};else if(tot)rc.total=tot;
+  else if(a==='items'){const sel=[...document.querySelectorAll('[data-t="xsplit"][aria-pressed="true"]')].map(z=>z.dataset.x);grab();const all=sel.length?sel:ids(t),tot=num(ed.amt)||null;
+    if(rc&&!rc.touched)for(const it of rc.items)it.who=all.slice();if(rc)rc.touched=true;
+    if(!rc)rc={items:[{n:'',p:0,who:all.slice()},{n:'',p:0,who:all.slice()}],extra:0,total:tot,taxNames:[],manual:true,touched:true,pool:all};else{rc.pool=all;if(tot)rc.total=tot}
     rc.auto=rc.total!==null;itemsSheet()}
   else if(a==='iback')expSheet(null,true);
-  else if(a==='iadd'){rc.items.push({n:'',p:0,who:ids(t)});itemsSheet()}
+  else if(a==='iadd'){rc.items.push({n:'',p:0,who:(rc.pool||ids(t)).slice()});itemsSheet()}
   else if(a==='iwho'){const[i,q]=x.split('|'),it=rc.items[+i],on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);it.who=on?[...it.who,q]:it.who.filter(z=>z!==q);isum()}
-  else if(a==='iuse'){if(rc.extra<-0.011)return A.toast('The items add up to more than the bill total. Check the prices.');
+  else if(a==='iuse'){
     if(rc.items.some(it=>it.p>0&&!it.who.length))return A.toast('One item has nobody chosen. Tap at least one name for it.');
     const{o,tot}=ishares();if(!tot)return A.toast('Add at least one item with a price.');
     ed.amt=tot;ed.shares=o;ed.split=Object.keys(o);if(!ed.desc){const f=rc.items.find(it=>it.p>0&&it.n);ed.desc=f?f.n+(rc.items.length>1?' and more':''):''}
@@ -364,7 +377,7 @@ document.addEventListener('click',e=>{
     const i=t.exp.findIndex(z=>z.id===o.id),dup=i<0&&t.exp.find(z=>z.date===o.date&&z.cur===o.cur&&Math.abs(z.amt-o.amt)<0.005);
     if(dup&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Add it anyway';return A.toast('You already added '+dup.desc+' for the same amount on this date.')}
     if(i>=0)t.exp[i]=o;else t.exp.push(o);if(t.bills)syncBill(t,o);A.close();done();A.toast(t.bills?(i>=0?'Bill updated':'Bill added. Your share is in My spending.'):i>=0?'Expense updated':'Expense added');if(t.bills)setTimeout(checkBills,500)}
-  else if(a==='delexp'){const u=A.mark();if(t.bills)unsyncBill(ed);t.exp=t.exp.filter(z=>z.id!==ed.id);A.close();done();A.toast(t.bills?'Bill deleted':'Expense deleted',u)}
+  else if(a==='delexp'){const u=A.mark();if(t.bills)unsyncBill(ed);else if(ed.txId){const x0=A.S.tx.find(z=>z.id===ed.txId);if(x0)showRow(x0)}t.exp=t.exp.filter(z=>z.id!==ed.id);if(!t.bills&&t.pushed)pushShare(t,true);A.close();done();A.toast(t.bills?'Bill deleted':'Expense deleted',u)}
   else if(a==='pay'){if(!needTrip())payMsg(t,x)}
   else if(a==='savepay'){const amt=num($('#pAmt').value);if(!amt)return A.toast('Type the amount first.');
     t.pay.push({id:uid(),from:x,amt:amt*(+$('#pDir').value||1),date:$('#pDate').value||A.today,note:$('#pNote').value.trim().slice(0,40)});A.close();done();A.toast('Payment recorded')}
@@ -387,7 +400,7 @@ document.addEventListener('input',e=>{const g=e.target;if(/^x(Amt|Rate|Myr|s_.*)
   else if(g.dataset.ip!==undefined&&rc){rc.items[+g.dataset.ip].p=num(g.value);isum()}
   else if(g.id==='iExtra'&&rc){rc.auto=false;rc.extra=parseFloat(g.value)||0;isum()}});
 document.addEventListener('toggle',e=>{if(e.target.id==='owesBox')openOwes=e.target.open},true);
-window.MDT={show,checkBills,boot,render,amounts,calc,findPairs,receipt};
+window.MDT={relink,show,checkBills,boot,render,amounts,calc,findPairs,receipt};
 if(!$('#tabTravel').hidden)show('travel');else if($('#tabBills')&&!$('#tabBills').hidden)show('bills');
 addEventListener('hashchange',boot);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&A.ready)boot()});
 if(A.ready)boot();
