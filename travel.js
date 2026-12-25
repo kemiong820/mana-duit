@@ -357,7 +357,9 @@ document.addEventListener('click',e=>{
       if(Math.abs(sum-amt)>0.011)return A.toast('The amounts add up to '+r2(sum)+', but the expense is '+amt+'.')}
     const o={shares,txId:ed.txId||null,id:ed.id||uid(),date:$('#xDate').value||A.today,desc:$('#xDesc').value.trim().slice(0,80)||TCN[ed.cat],amt,cur,rate:cur==='MYR'?1:rate,myr:m?num(m):null,by:t.bills?'me':$('#xBy').value,split:sp.length===ids(t).length&&!shares&&!t.bills?null:sp,cat:ed.cat};
     if(t.bills){o.paid=ed.paid||{};o.use=ed.use||null}
-    const i=t.exp.findIndex(z=>z.id===o.id);if(i>=0)t.exp[i]=o;else t.exp.push(o);if(t.bills)syncBill(t,o);A.close();done();A.toast(t.bills?(i>=0?'Bill updated':'Bill added. Your share is in My spending.'):i>=0?'Expense updated':'Expense added');if(t.bills)setTimeout(checkBills,500)}
+    const i=t.exp.findIndex(z=>z.id===o.id),dup=i<0&&t.exp.find(z=>z.date===o.date&&z.cur===o.cur&&Math.abs(z.amt-o.amt)<0.005);
+    if(dup&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Add it anyway';return A.toast('You already added '+dup.desc+' for the same amount on this date.')}
+    if(i>=0)t.exp[i]=o;else t.exp.push(o);if(t.bills)syncBill(t,o);A.close();done();A.toast(t.bills?(i>=0?'Bill updated':'Bill added. Your share is in My spending.'):i>=0?'Expense updated':'Expense added');if(t.bills)setTimeout(checkBills,500)}
   else if(a==='delexp'){if(t.bills)unsyncBill(ed);t.exp=t.exp.filter(z=>z.id!==ed.id);A.close();done();A.toast('Expense deleted')}
   else if(a==='pay'){if(!needTrip())payMsg(t,x)}
   else if(a==='savepay'){const amt=num($('#pAmt').value);if(!amt)return A.toast('Type the amount first.');
