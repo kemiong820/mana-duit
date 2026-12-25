@@ -54,7 +54,7 @@ function calc(t){
   for(const p of t.pay)if(p.from in back)back[p.from]+=p.amt;
   const bal={};for(const p of t.people)bal[p.id]=r2(owes[p.id]-paid[p.id]-back[p.id]);
   const net={};let got=0;for(const i of ids(t))net[i]=owes[i]-paid[i];for(const p of t.people){net[p.id]-=back[p.id];got+=back[p.id]}net.me+=got;
-  const thr=Math.min(1,Math.max(0.05,total*0.02)),ow={},key=(a,b)=>a+'\u0001'+b,all=ids(t),moves=[];
+  const thr=Math.min(2,Math.max(0.05,total*0.02)),ow={},key=(a,b)=>a+'\u0001'+b,all=ids(t),moves=[];
   for(const e of t.exp){const pt=parts(t,e);if(!all.includes(e.by))continue;for(const i in pt)if(i!==e.by)ow[key(i,e.by)]=(ow[key(i,e.by)]||0)+pt[i]}
   for(const p of t.pay){if(!all.includes(p.from))continue;if(p.amt>0)ow[key(p.from,'me')]=(ow[key(p.from,'me')]||0)-p.amt;else ow[key('me',p.from)]=(ow[key('me',p.from)]||0)+p.amt}
   for(let a=0;a<all.length;a++)for(let b=a+1;b<all.length;b++){const n=r2((ow[key(all[a],all[b])]||0)-(ow[key(all[b],all[a])]||0));if(n>=thr)moves.push({f:all[a],t:all[b],a:n});else if(n<=-thr)moves.push({f:all[b],t:all[a],a:-n})}
@@ -240,10 +240,10 @@ function findPairs(t,auto){
     const est=val(e),d0=new Date(e.date+'T00:00:00').getTime(),ew=words(e.desc);
     for(const x of A.S.tx){if(x.dir!=='out'||used.has(x.id)||x.trip||x.auto||x.bill||x.rec||x.payx||(auto&&x.cat==='transfer')||(e.nomatch||[]).includes(x.id))continue;
       const dd=(new Date(x.date+'T00:00:00').getTime()-d0)/864e5;if(dd<-90||dd>5)continue;
-      const GEN=/^(hotel|hotels|grab|restaurant|restoran|cafe|kedai|shop|store|mart|taxi|airport|food|lunch|dinner|ticket|tickets|tour|trip|travel|kuala|lumpur|bangkok|with|from|ride|rides)$/,wm=[...words(x.desc)].some(w=>ew.has(w)&&!GEN.test(w));if(dd<-1&&!(fixed||wm))continue;if(auto&&(e.asked|0)>=3)continue;
+      const GEN=/^(hotel|hotels|grab|restaurant|restoran|cafe|kedai|shop|store|mart|taxi|airport|food|lunch|dinner|ticket|tickets|tour|trip|travel|kuala|lumpur|bangkok|with|from|ride|rides)$/,wm=[...words(x.desc)].some(w=>ew.has(w)&&!GEN.test(w));const bk=/agoda|booking|airbnb|hotel|hostel|resort|homestay|trip\.com|expedia|traveloka|klook|air ?asia|airlines|batik air|firefly|scoot/.test(x.desc.toLowerCase())||x.cat==='fun';if(dd<-1&&!(fixed||wm||bk))continue;if(auto&&(e.asked|0)>=3)continue;
       if(!est)continue;const diff=Math.abs(x.amt-est)/est;if(fixed?Math.abs(x.amt-est)>0.05:diff>0.08)continue;
       let sc=diff+Math.min(5,Math.abs(dd))*0.01;if(wm)sc-=0.05;
-      cand.push({e,x,sc,sure:wm||(dd>=-1&&fixed),show:wm||fixed||dd>=-1})}}
+      cand.push({e,x,sc,sure:wm||(Math.abs(dd)<=1&&fixed),show:wm||fixed||dd>=-1||bk})}}
   cand.sort((a,b)=>a.sc-b.sc);const out=[],se=new Set(),sx=new Set();
   for(const c of cand){if(se.has(c.e.id)||sx.has(c.x.id))continue;se.add(c.e.id);sx.add(c.x.id);out.push(c)}
   return out;
