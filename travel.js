@@ -5,7 +5,7 @@ const CUR=['JPY','THB','SGD','IDR','KRW','CNY','HKD','TWD','VND','PHP','USD','EU
 const TC=[['food','Food & drinks'],['transport','Transport'],['stay','Stay'],['shopping','Shopping'],['fun','Tickets & fun'],['other','Other']];
 const TCN=Object.fromEntries(TC);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const num=v=>parseFloat(String(v).replace(/[^\d.]/g,''))||0;
+const num=v=>parseFloat(String(v).trim().replace(/^(\d+),(\d{1,2})$/,'$1.$2').replace(/[^\d.]/g,''))||0;
 const r2=n=>Math.round(n*100)/100;
 let ed=null,openOwes=false;
 
@@ -54,9 +54,12 @@ function calc(t){
   for(const p of t.pay)if(p.from in back)back[p.from]+=p.amt;
   const bal={};for(const p of t.people)bal[p.id]=r2(owes[p.id]-paid[p.id]-back[p.id]);
   const net={};let got=0;for(const i of ids(t))net[i]=owes[i]-paid[i];for(const p of t.people){net[p.id]-=back[p.id];got+=back[p.id]}net.me+=got;
-  const D=ids(t).filter(i=>net[i]>=1).map(i=>[i,net[i]]).sort((a,b)=>b[1]-a[1]),C=ids(t).filter(i=>net[i]<=-1).map(i=>[i,-net[i]]).sort((a,b)=>(b[0]==='me')-(a[0]==='me')||b[1]-a[1]),moves=[];
-  for(const d of D)for(const c of C){if(d[1]<0.005)break;if(c[1]<0.005)continue;const a=Math.min(d[1],c[1]);moves.push({f:d[0],t:c[0],a:r2(a)});d[1]-=a;c[1]-=a}
-  return{owes,paid,back,bal,total,net,moves};
+  const thr=Math.min(1,Math.max(0.05,total*0.02)),ow={},key=(a,b)=>a+'\u0001'+b,all=ids(t),moves=[];
+  for(const e of t.exp){const pt=parts(t,e);if(!all.includes(e.by))continue;for(const i in pt)if(i!==e.by)ow[key(i,e.by)]=(ow[key(i,e.by)]||0)+pt[i]}
+  for(const p of t.pay){if(!all.includes(p.from))continue;if(p.amt>0)ow[key(p.from,'me')]=(ow[key(p.from,'me')]||0)-p.amt;else ow[key('me',p.from)]=(ow[key('me',p.from)]||0)+p.amt}
+  for(let a=0;a<all.length;a++)for(let b=a+1;b<all.length;b++){const n=r2((ow[key(all[a],all[b])]||0)-(ow[key(all[b],all[a])]||0));if(n>=thr)moves.push({f:all[a],t:all[b],a:n});else if(n<=-thr)moves.push({f:all[b],t:all[a],a:-n})}
+  moves.sort((x,y)=>((y.f==='me'||y.t==='me')-(x.f==='me'||x.t==='me'))||y.a-x.a);
+  return{owes,paid,back,bal,total,net,moves,thr};
 }
 
 function render(){
@@ -222,7 +225,7 @@ function payMsg(t,pid){const c=calc(t),nm=esc(nameOf(t,pid)),mine=c.moves.find(m
   '<label class="field">Who paid whom?<select id="pDir"><option value="1"'+(mine?'':' selected')+'>'+nm+' paid me</option><option value="-1"'+(mine?' selected':'')+'>I paid '+nm+'</option></select></label><label class="field">Note (optional)<input id="pNote" placeholder="e.g. DuitNow, cash"></label><button class="btn primary" data-t="savepay" data-x="'+esc(pid)+'">Save payment</button>');
 }
 function summary(t){const c=calc(t);let s=t.name+' (all in RM)\nTrip total: '+RM(c.total)+'\n';
-  for(const p of t.people){const b=c.bal[p.id];s+='\n'+p.name+': share '+RM(c.owes[p.id])+(c.paid[p.id]?', paid for group '+RM(c.paid[p.id]):'')+(c.back[p.id]>0.004?', paid me back '+RM(c.back[p.id]):c.back[p.id]<-0.004?', I already paid them '+RM(-c.back[p.id]):'')+' → '+(Math.abs(c.net[p.id])<1?'settled':c.net[p.id]>0?'has to pay '+RM(c.net[p.id]):'gets back '+RM(-c.net[p.id]))}
+  for(const p of t.people){const b=c.bal[p.id];s+='\n'+p.name+': share '+RM(c.owes[p.id])+(c.paid[p.id]?', paid for group '+RM(c.paid[p.id]):'')+(c.back[p.id]>0.004?', paid me back '+RM(c.back[p.id]):c.back[p.id]<-0.004?', I already paid them '+RM(-c.back[p.id]):'')+' → '+(Math.abs(c.net[p.id])<c.thr?'settled':c.net[p.id]>0?'has to pay '+RM(c.net[p.id]):'gets back '+RM(-c.net[p.id]))}
   if(c.moves.length)s+='\n\nTo settle up:'+c.moves.map(m=>'\n- '+(m.f==='me'?'I pay':nameOf(t,m.f)+' pays')+' '+(m.t==='me'?'me':nameOf(t,m.t))+' '+RM(m.a)).join('');
   if(t.cur!=='MYR')s+='\n\nRate: 1 '+t.cur+' = RM '+(+t.rate.toPrecision(5))+', or the exact card amount where known.';
   return s}
@@ -232,20 +235,20 @@ let pairs=[];
 function findPairs(t,auto){
   const used=new Set();for(const z of trips())for(const e of z.exp)if(e.txId)used.add(e.txId);
   const words=d=>new Set(d.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=4)),cand=[];
-  for(const e of t.exp){const fixed=e.cur==='MYR'||e.myr!=null;if(e.txId||e.by!=='me'||(!fixed&&!e.rate)||(auto&&e.noask))continue;
+  for(const e of t.exp){const fixed=e.cur==='MYR'||e.myr!=null;if(e.txId||e.by!=='me'||(!fixed&&!e.rate)||(auto&&e.noask===true))continue;
     const est=val(e),d0=new Date(e.date+'T00:00:00').getTime(),ew=words(e.desc);
     for(const x of A.S.tx){if(x.dir!=='out'||used.has(x.id)||x.trip||x.auto||x.bill||x.rec||x.payx||(auto&&x.cat==='transfer')||(e.nomatch||[]).includes(x.id))continue;
       const dd=(new Date(x.date+'T00:00:00').getTime()-d0)/864e5;if(dd<-90||dd>5)continue;
-      if(dd<-1&&!(fixed||[...words(x.desc)].some(w=>ew.has(w))))continue;
+      const GEN=/^(hotel|hotels|grab|restaurant|restoran|cafe|kedai|shop|store|mart|taxi|airport|food|lunch|dinner|ticket|tickets|tour|trip|travel|kuala|lumpur|bangkok|with|from|ride|rides)$/,wm=[...words(x.desc)].some(w=>ew.has(w)&&!GEN.test(w));if(dd<-1&&!(fixed||wm))continue;if(auto&&e.noask&&x.id<e.noask)continue;
       if(!est)continue;const diff=Math.abs(x.amt-est)/est;if(fixed?Math.abs(x.amt-est)>0.05:diff>0.08)continue;
-      let sc=diff+Math.min(5,Math.abs(dd))*0.01;for(const w of words(x.desc))if(ew.has(w)){sc-=0.05;break}
-      cand.push({e,x,sc,sure:sc<diff+Math.min(5,Math.abs(dd))*0.01-0.01||(dd>=-1&&(fixed?true:diff<=0.03))})}}
+      let sc=diff+Math.min(5,Math.abs(dd))*0.01;if(wm)sc-=0.05;
+      cand.push({e,x,sc,sure:wm||(dd>=-1&&(fixed?true:diff<=0.03)),show:wm||fixed||dd>=-1})}}
   cand.sort((a,b)=>a.sc-b.sc);const out=[],se=new Set(),sx=new Set();
   for(const c of cand){if(se.has(c.e.id)||sx.has(c.x.id))continue;se.add(c.e.id);sx.add(c.x.id);out.push(c)}
   return out;
 }
 let pairsTrip=null;
-function matchSheet(t0,auto){const t=t0||trip();pairsTrip=t;pairs=findPairs(t,auto);if(auto)pairs=pairs.filter(c=>c.sure);
+function matchSheet(t0,auto){const t=t0||trip();pairsTrip=t;pairs=findPairs(t,auto);if(auto)pairs=pairs.filter(c=>c.sure||c.show);
   if(!pairs.length)return auto?0: A.toast(A.S.sample?'Upload your card statement in Spending first.':'No matching charges found in your statements yet.');
   A.open(A.hd(auto?'Same as your trip?':'Exact RM from your statements')+'<p class="muted" style="margin:0">'+(auto?'Your statement has charges that look like expenses from <b>'+esc(t.name)+'</b>. Tick the ones that are the same, so they are not counted twice.':'These charges in your statements look like your trip expenses. Untick any that are wrong.')+'</p>'+
   pairs.map((c,i)=>'<label class="check" style="align-items:flex-start;border-bottom:1px solid var(--line);padding:8px 0"><input type="checkbox" id="mk'+i+'"'+(!auto||c.sure?' checked':'')+' style="margin-top:3px"><span><b>'+esc(c.e.desc)+'</b> · '+esc(fx(c.e.amt,c.e.cur))+'<br><span class="small muted">'+esc(c.x.desc)+' · '+day(c.x.date)+' · '+esc(c.x.src)+'</span><br>'+(Math.abs(val(c.e)-c.x.amt)<0.006?'<b>'+RM(c.x.amt)+'</b>, same amount':RM(val(c.e))+' estimated → <b>'+RM(c.x.amt)+' exact</b>')+'</span></label>').join('')+
@@ -395,7 +398,7 @@ document.addEventListener('click',e=>{
   else if(a==='xmode'){ed.shares=ed.shares?null:{};b.setAttribute('aria-pressed',!!ed.shares);sharesUI();prev()}
   else if(a==='payyes'||a==='payno'){const q=x.split('|'),tt=allTrips().find(z=>z.id===q[0]),pp=tt&&tt.pay.find(z=>z.id===q[1]),z=S.tx.find(z=>String(z.id)===q[2]);if(pp&&z){if(a==='payyes'){z.pcat=z.cat;z.cat='moved';z.payx=pp.id;pp.txId=z.id;pp.amt=-z.amt}else pp.nomatch=(pp.nomatch||[]).concat(z.id)}A.close();A.save();A.render();render();setTimeout(tripAsk,700)}
   else if(a==='paynew'||a==='paynewno'){const q=x.split('|'),tt=allTrips().find(z=>z.id===q[0]),z=S.tx.find(z=>String(z.id)===q[2]);if(tt&&z){if(a==='paynew'){const pp={id:uid(),from:q[1],amt:-z.amt,date:z.date,note:'from statement',txId:z.id};tt.pay.push(pp);z.pcat=z.cat;z.cat='moved';z.payx=pp.id}else tt.payNo=(tt.payNo||[]).concat(z.id+'|'+q[1])}A.close();A.save();A.render();render();setTimeout(tripAsk,700)}
-  else if(a==='nomatch'){const u=A.mark();for(const c of pairs){c.e.nomatch=(c.e.nomatch||[]).concat(c.x.id);c.e.noask=true}A.close();A.save();A.toast('Okay, kept separate. You can still link them in Travel, under Exchange rate.',u);setTimeout(tripAsk,700)}
+  else if(a==='nomatch'){const u=A.mark();for(const c of pairs){c.e.nomatch=(c.e.nomatch||[]).concat(c.x.id);c.e.noask=A.S.seq}A.close();A.save();A.toast('Okay, kept separate.',u);setTimeout(tripAsk,700)}
   else if(a==='pushshare'){if(!needTrip()){pushShare(t);setTimeout(tripAsk,500)}}
   else if(a==='scan')$('#xImg').click();
   else if(a==='pick'){$('#xAmt').value=x;prev()}
@@ -423,7 +426,7 @@ document.addEventListener('click',e=>{
     let shares=null;if(ed.shares){keepShares();shares={};let sum=0;for(const i of sp){shares[i]=num(ed.shares[i]);sum+=shares[i]}
       if(Math.abs(sum-amt)>0.011)return A.toast(sum<amt?'You typed '+RM(sum)+' of '+RM(amt)+'. '+RM(amt-sum)+' left to share out.':'The amounts add up to '+RM(sum)+', more than the '+RM(amt)+' total.')}
     const o={shares,txId:ed.txId||null,id:ed.id||uid(),date:$('#xDate').value||A.today,desc:$('#xDesc').value.trim().slice(0,80)||TCN[ed.cat],amt,cur,rate:cur==='MYR'?1:rate,myr:m?num(m):null,by:t.bills?'me':$('#xBy').value,split:sp.length===ids(t).length&&!shares&&!t.bills?null:sp,cat:ed.cat};
-    if(t.bills){o.paid=ed.paid||{};o.use=ed.use||null;if(ed.nomatch)o.nomatch=ed.nomatch}if(!t.bills&&ed.nomatch)o.nomatch=ed.nomatch;if(ed.noask)o.noask=true;if(ed.myrTx&&o.myr===ed.myr)o.myrTx=true;
+    if(t.bills){o.paid=ed.paid||{};o.use=ed.use||null;if(ed.nomatch)o.nomatch=ed.nomatch}if(!t.bills&&ed.nomatch)o.nomatch=ed.nomatch;if(ed.noask)o.noask=ed.noask;if(ed.myrTx&&o.myr===ed.myr)o.myrTx=true;
     const i=t.exp.findIndex(z=>z.id===o.id),dup=i<0&&t.exp.find(z=>z.date===o.date&&z.cur===o.cur&&Math.abs(z.amt-o.amt)<0.005);
     if(dup&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Add it anyway';return A.toast('You already added '+dup.desc+' for the same amount on this date.')}
     if(i>=0)t.exp[i]=o;else t.exp.push(o);if(t.bills)syncBill(t,o);A.close();done();A.toast(t.bills?(i>=0?'Bill updated':'Bill added. Your share is in Spending.'):i>=0?'Expense updated':'Expense added');if(t.bills)setTimeout(checkBills,500);else if(t.pushed)setTimeout(tripAsk,700)}
@@ -437,7 +440,7 @@ document.addEventListener('click',e=>{
   else if(a==='typerate'){if(needTrip())return;A.open(A.hd('Exchange rate')+'<label class="field">1 '+esc(t.cur)+' = RM<input id="rRate" inputmode="decimal" value="'+esc(t.rate||'')+'"></label><p class="small muted" style="margin:0">Use the rate your card or money changer really gave you.</p><button class="btn primary" data-t="saverate">Save rate</button>')}
   else if(a==='saverate'){const v=num($('#rRate').value);if(!v)return A.toast('Type a rate first.');t.rate=v;t.rateOn=A.today;A.close();done()}
   else if(a==='match'){if(!needTrip())matchSheet()}
-  else if(a==='applymatch'){let n=0;{const t=pairsTrip&&allTrips().includes(pairsTrip)?pairsTrip:trip();pairs.forEach((c,i)=>{if($('#mk'+i).checked){c.e.myr=c.x.amt;c.e.txId=c.x.id;c.e.myrTx=true;n++}else{c.e.nomatch=(c.e.nomatch||[]).concat(c.x.id);c.e.noask=true}});if(t.pushed)pushShare(t,true,true)}A.close();A.save();A.render();render();setTimeout(tripAsk,700);A.toast(n?n+(n===1?' expense now uses':' expenses now use')+' the exact RM from your statement, counted once':'Nothing changed')}
+  else if(a==='applymatch'){let n=0;{const t=pairsTrip&&allTrips().includes(pairsTrip)?pairsTrip:trip();pairs.forEach((c,i)=>{if($('#mk'+i).checked){c.e.myr=c.x.amt;c.e.txId=c.x.id;c.e.myrTx=true;n++}else{c.e.nomatch=(c.e.nomatch||[]).concat(c.x.id);c.e.noask=A.S.seq}});if(t.pushed)pushShare(t,true,true)}A.close();A.save();A.render();render();setTimeout(tripAsk,700);A.toast(n?n+(n===1?' expense now uses':' expenses now use')+' the exact RM from your statement, counted once':'Nothing changed')}
   else if(a==='applyrate'){if(needTrip())return;if(!t.rate)return A.toast('Set the rate first.');let n=0;for(const z of t.exp)if(z.cur===t.cur&&z.myr==null){z.rate=t.rate;n++}done();A.toast(n+' expenses now use 1 '+t.cur+' = RM '+(+t.rate.toPrecision(5)))}
 });
 document.addEventListener('change',e=>{const t=e.target;
