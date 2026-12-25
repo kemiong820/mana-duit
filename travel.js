@@ -213,11 +213,11 @@ let pairs=[];
 function findPairs(t){
   const used=new Set();for(const z of trips())for(const e of z.exp)if(e.txId)used.add(e.txId);
   const words=d=>new Set(d.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=4)),cand=[];
-  for(const e of t.exp){if(e.cur==='MYR'||e.myr!=null||e.by!=='me'||!e.rate)continue;
-    const est=e.amt*e.rate,d0=new Date(e.date+'T00:00:00').getTime(),ew=words(e.desc);
+  for(const e of t.exp){const fixed=e.cur==='MYR'||e.myr!=null;if(e.txId||e.by!=='me'||(!fixed&&!e.rate))continue;
+    const est=val(e),d0=new Date(e.date+'T00:00:00').getTime(),ew=words(e.desc);
     for(const x of A.S.tx){if(x.dir!=='out'||used.has(x.id)||x.trip||x.auto||x.bill)continue;
       const dd=(new Date(x.date+'T00:00:00').getTime()-d0)/864e5;if(dd<-1||dd>5)continue;
-      const diff=Math.abs(x.amt-est)/est;if(diff>0.08)continue;
+      if(!est)continue;const diff=Math.abs(x.amt-est)/est;if(fixed?Math.abs(x.amt-est)>0.05:diff>0.08)continue;
       let sc=diff+Math.abs(dd)*0.01;for(const w of words(x.desc))if(ew.has(w)){sc-=0.05;break}
       cand.push({e,x,sc})}}
   cand.sort((a,b)=>a.sc-b.sc);const out=[],se=new Set(),sx=new Set();
@@ -228,7 +228,7 @@ let pairsTrip=null;
 function matchSheet(t0,auto){const t=t0||trip();pairsTrip=t;pairs=findPairs(t);
   if(!pairs.length)return auto?0: A.toast(A.S.sample?'Upload your card statement in Spending first.':'No matching charges found in your statements yet.');
   A.open(A.hd(auto?'Same as your trip?':'Exact RM from your statements')+'<p class="muted" style="margin:0">'+(auto?'Your statement has charges that look like expenses from <b>'+esc(t.name)+'</b>. Tick the ones that are the same, so they are not counted twice.':'These charges in your statements look like your trip expenses. Untick any that are wrong.')+'</p>'+
-  pairs.map((c,i)=>'<label class="check" style="align-items:flex-start;border-bottom:1px solid var(--line);padding:8px 0"><input type="checkbox" id="mk'+i+'" checked style="margin-top:3px"><span><b>'+esc(c.e.desc)+'</b> · '+esc(fx(c.e.amt,c.e.cur))+'<br><span class="small muted">'+esc(c.x.desc)+' · '+day(c.x.date)+' · '+esc(c.x.src)+'</span><br>'+RM(c.e.amt*c.e.rate)+' estimated → <b>'+RM(c.x.amt)+' exact</b></span></label>').join('')+
+  pairs.map((c,i)=>'<label class="check" style="align-items:flex-start;border-bottom:1px solid var(--line);padding:8px 0"><input type="checkbox" id="mk'+i+'" checked style="margin-top:3px"><span><b>'+esc(c.e.desc)+'</b> · '+esc(fx(c.e.amt,c.e.cur))+'<br><span class="small muted">'+esc(c.x.desc)+' · '+day(c.x.date)+' · '+esc(c.x.src)+'</span><br>'+(Math.abs(val(c.e)-c.x.amt)<0.006?'<b>'+RM(c.x.amt)+'</b>, same amount':RM(val(c.e))+' estimated → <b>'+RM(c.x.amt)+' exact</b>')+'</span></label>').join('')+
   '<button class="btn primary" data-t="applymatch">'+(auto?'Yes, these are the same':'Use these exact amounts')+'</button>'+(auto?'<button class="btn" data-act="close">No, they are different</button>':''));
 }
 async function fetchRate(cur){
