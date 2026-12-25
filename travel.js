@@ -25,21 +25,23 @@ const val=e=>e.myr!=null?e.myr:e.cur==='MYR'?e.amt:e.amt*(e.rate||0);
 const fx=(amt,cur)=>cur==='MYR'?RM(amt):cur+' '+amt.toLocaleString('en-MY',{maximumFractionDigits:2});
 const day=d=>{const x=new Date(d+'T00:00:00');return x.getDate()+' '+A.MN[x.getMonth()].slice(0,3)};
 function parts(t,e){const m=val(e),all=ids(t),sp=(e.split&&e.split.length?e.split:all).filter(i=>all.includes(i)),o={};
-  if(e.shares){let s=0;for(const i of sp)s+=+e.shares[i]||0;for(const i of sp)o[i]=s?m*(+e.shares[i]||0)/s:0}else for(const i of sp)o[i]=m/sp.length;return o}
+  if(e.shares){let s=0;for(const i of sp)s+=+e.shares[i]||0;for(const i of sp)o[i]=s?m*(+e.shares[i]||0)/s:0}else for(const i of sp)o[i]=m/sp.length;
+  let tot=0;for(const i in o){o[i]=Math.round(o[i]*100)/100;tot+=o[i]}const d=Math.round((m-tot)*100)/100,k=d&&sp.length?('me' in o?'me':sp[0]):null;if(k)o[k]=Math.round((o[k]+d)*100)/100;return o}
 const SMAP={food:'food',transport:'transport',stay:'fun',shopping:'shopping',fun:'fun',other:'other'};
 function hideRow(x,e){if(x.cat!=='moved'){x.pcat=x.cat;x.cat='moved'}x.tripx=e.id}
 function showRow(x){if(x.cat==='moved')x.cat=x.pcat||MD.categorise(x.desc,x.dir,x.src);delete x.pcat;delete x.tripx;delete x.bill}
-function pushShare(t,quiet){const S=A.S;if(S.sample){S.tx=[];S.sample=false}
+function pushShare(t,quiet,noRender){const S=A.S;if(S.sample){S.tx=[];S.sample=false}
   const old=new Map(S.tx.filter(x=>x.trip===t.id&&x.exp).map(x=>[x.exp,x]));
   S.tx=S.tx.filter(x=>x.trip!==t.id);let n=0,sum=0;
-  for(const x of S.tx)if(x.tripx&&!t.exp.some(e=>e.id===x.tripx&&e.txId===x.id)&&!allTrips().some(z=>z!==t&&z.exp.some(e=>e.id===x.tripx)))showRow(x);
+  for(const x of S.tx)if(x.tripx&&!allTrips().some(z=>z.exp.some(e=>e.id===x.tripx&&e.txId===x.id)))showRow(x);
   for(const e of t.exp){const p=r2(parts(t,e).me||0);
     if(e.txId){const x=S.tx.find(z=>z.id===e.txId);if(x)hideRow(x,e);else e.txId=null}
-    if(p<0.005)continue;const o=old.get(e.id);S.tx.push({id:S.seq++,date:e.date,desc:o?o.desc:e.desc+' (my share)',amt:p,dir:'out',src:'Trip: '+t.name,cat:o?o.cat:SMAP[e.cat]||'other',trip:t.id,exp:e.id});n++;sum+=p}
-  t.pushed=A.today;A.save();render();if(!quiet)A.toast(n+' items, '+RM(sum)+', added to My spending')}
+    if(p<0.005)continue;const o=old.get(e.id);S.tx.push({id:S.seq++,date:e.date,desc:e.desc+' (my share)',amt:p,dir:'out',src:'Trip: '+t.name,cat:o&&o.ucat?o.cat:SMAP[e.cat]||'other',ucat:!!(o&&o.ucat),trip:t.id,exp:e.id});n++;sum+=p}
+  t.pushed=A.today;if(!noRender){A.save();render()}if(!quiet)A.toast(n+' items, '+RM(sum)+', added to My spending')}
 /* After transactions are removed in Spending: drop dead links and put bill shares back. */
 function relink(){const S=A.S,live=new Set(S.tx.map(x=>x.id));
-  for(const t of allTrips())for(const e of t.exp){if(e.txId&&!live.has(e.txId)){e.txId=null;if(e.use==='full')e.use=null}}
+  for(const t of allTrips())for(const e of t.exp){if(e.txId&&!live.has(e.txId)){e.txId=null;if(e.use==='full')e.use=null;if(e.myrTx){e.myr=null;e.myrTx=false}}}
+  for(const t of allTrips())if(!t.bills&&t.pushed&&t.exp.length)pushShare(t,true,true);
   const b=allTrips().find(t=>t.bills);if(b)for(const e of b.exp)if(e.use!=='full'&&!S.tx.some(z=>z.bill===e.id&&z.auto))syncBill(b,e)}
 function calc(t){
   const owes={},paid={},back={};for(const i of ids(t))owes[i]=paid[i]=back[i]=0;
@@ -86,10 +88,11 @@ function render(){
 /* Everyday split bills */
 function syncBill(t,e){const S=A.S,o=S.tx.find(z=>z.bill===e.id&&z.auto);S.tx=S.tx.filter(z=>!(z.bill===e.id&&z.auto));if(e.use==='full')return;
   const my=r2(parts(t,e).me||0);if(my<0.005)return;if(S.sample){S.tx=[];S.sample=false}
-  S.tx.push({id:S.seq++,date:e.date,desc:e.desc+' (my share)',amt:my,dir:'out',src:'Split bill',cat:o?o.cat:SMAP[e.cat]||'food',bill:e.id,auto:true})}
+  S.tx.push({id:S.seq++,date:e.date,desc:e.desc+' (my share)',amt:my,dir:'out',src:'Split bill',cat:o&&o.ucat?o.cat:SMAP[e.cat]||'food',ucat:!!(o&&o.ucat),bill:e.id,auto:true})}
 function unsyncBill(e){const S=A.S;S.tx=S.tx.filter(z=>!(z.bill===e.id&&z.auto));for(const z of S.tx)if(z.bill===e.id)showRow(z)}
 let bq=[];
-function checkBills(){const t=billsTrip(),S=A.S;if(S.sample||!t.exp.length)return;bq=[];
+function checkBills(tries){const t=billsTrip(),S=A.S;if(S.sample||!t.exp.length)return;
+  if(!$('#scrim').hidden||!$('#lock').hidden){if((tries||0)<20)setTimeout(()=>checkBills((tries||0)+1),1500);return}bq=[];
   const words=d=>new Set(d.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=4)),taken=new Set();
   for(const e of t.exp){if(e.txId||e.use==='full')continue;const d0=new Date(e.date+'T00:00:00').getTime(),tot=val(e),ew=words(e.desc);let best=null;
     for(const z of S.tx){if(z.dir!=='out'||z.auto||z.bill||z.trip||taken.has(z.id)||(e.nomatch||[]).includes(z.id))continue;
@@ -120,9 +123,9 @@ function renderBills(){
 function show(tab){ctx=tab==='bills'?'bills':'travel';if(tab==='bills'||tab==='travel')render()}
 function chooser(){if(needTrip())return;const t=trip();
   A.open(A.hd(t.bills?'Add a bill':'Add expense')+'<p class="muted" style="margin:0">'+esc(t.name)+'</p><button class="btn primary big" data-t="addmanual">Type it in</button><button class="btn primary big" data-t="addscan">Scan a receipt</button><p class="small muted" style="margin:0">'+(t.bills?'Then choose who was there and who had what.':'Either way you can mark it as shared or only yours.')+'</p>',true)}
-function boot(){let st='';try{st=localStorage.getItem('manaduit.start')||''}catch(e){}
+function boot(resume){let st='';try{st=localStorage.getItem('manaduit.start')||''}catch(e){}
   const viaLink=location.hash==='#add'||/[?&]add=1/.test(location.search);
-  if(!viaLink&&st!=='add')return;
+  if(!viaLink&&(st!=='add'||resume===true))return;
   const act=trips().filter(t=>!t.sample&&!t.done);if(!act.length)return; // no trip running: open normally
   if(!act.some(z=>z.id===A.S.tripId))A.S.tripId=act[act.length-1].id;
   if(!$('#lock').hidden||!$('#scrim').hidden)return;
@@ -348,7 +351,7 @@ document.addEventListener('click',e=>{
   else if(a==='rmperson'){fixSplits(t);if(t.exp.some(z=>z.by===x||(z.split&&z.split.includes(x)))||t.pay.some(z=>z.from===x))return A.toast('This person is part of recorded expenses, so cannot be removed.');
     t.people=t.people.filter(p=>p.id!==x);done();t.bills?pplSheet():setSheet()}
   else if(a==='saveset'){t.done=$('#sDone').checked;try{if($('#sStart').checked)localStorage.setItem('manaduit.start','add');else localStorage.removeItem('manaduit.start')}catch(e){}t.name=$('#sName').value.trim()||t.name;const n=$('#sAdd').value.trim();if(n){fixSplits(t);t.people.push({id:uid(),name:n.slice(0,30)})}A.close();done()}
-  else if(a==='deltrip'){const u=A.mark();S.trips=allTrips().filter(z=>z.id!==t.id);S.tripId=null;A.close();done();A.toast('Trip deleted',u)}
+  else if(a==='deltrip'){const u=A.mark();for(const e of t.exp)if(e.txId){const x0=S.tx.find(z=>z.id===e.txId);if(x0)showRow(x0)}S.tx=S.tx.filter(z=>z.trip!==t.id);S.trips=allTrips().filter(z=>z.id!==t.id);S.tripId=null;A.close();done();A.toast('Trip deleted',u)}
   else if(a==='xaddp'){const n=$('#xNew').value.trim();if(!n)return;grab();keepShares();const sel=[...document.querySelectorAll('[data-t="xsplit"][aria-pressed="true"]')].map(z=>z.dataset.x);
     let pp=t.people.find(q=>q.name.toLowerCase()===n.toLowerCase());if(!pp){pp={id:uid(),name:n.slice(0,30)};t.people.push(pp)}ed.split=[...new Set([...sel,pp.id])];A.save();expSheet(null,true)}
   else if(a==='bpaid'){const[eid,pid]=x.split('|'),e=t.exp.find(z=>z.id===eid);if(!e)return;e.paid=e.paid||{};if(e.paid[pid])delete e.paid[pid];else e.paid[pid]=A.today;done()}
@@ -370,7 +373,7 @@ document.addEventListener('click',e=>{
   else if(a==='scan')$('#xImg').click();
   else if(a==='pick'){$('#xAmt').value=x;prev()}
   else if(a==='items'){const sel=[...document.querySelectorAll('[data-t="xsplit"][aria-pressed="true"]')].map(z=>z.dataset.x);grab();const all=sel.length?sel:ids(t),tot=num(ed.amt)||null;
-    if(rc&&!rc.touched)for(const it of rc.items)it.who=all.slice();if(rc)rc.touched=true;
+    if(rc){for(const it of rc.items){it.who=rc.touched?it.who.filter(q=>all.includes(q)):all.slice();if(!it.who.length&&!rc.touched)it.who=all.slice()}rc.touched=true}
     if(!rc)rc={items:[{n:'',p:0,who:all.slice()},{n:'',p:0,who:all.slice()}],extra:0,total:tot,taxNames:[],manual:true,touched:true,pool:all};else{rc.pool=all;if(tot)rc.total=tot}
     rc.auto=rc.total!==null;itemsSheet()}
   else if(a==='iback')expSheet(null,true);
@@ -390,7 +393,7 @@ document.addEventListener('click',e=>{
     let shares=null;if(ed.shares){keepShares();shares={};let sum=0;for(const i of sp){shares[i]=num(ed.shares[i]);sum+=shares[i]}
       if(Math.abs(sum-amt)>0.011)return A.toast('The amounts add up to '+r2(sum)+', but the expense is '+amt+'.')}
     const o={shares,txId:ed.txId||null,id:ed.id||uid(),date:$('#xDate').value||A.today,desc:$('#xDesc').value.trim().slice(0,80)||TCN[ed.cat],amt,cur,rate:cur==='MYR'?1:rate,myr:m?num(m):null,by:t.bills?'me':$('#xBy').value,split:sp.length===ids(t).length&&!shares&&!t.bills?null:sp,cat:ed.cat};
-    if(t.bills){o.paid=ed.paid||{};o.use=ed.use||null}
+    if(t.bills){o.paid=ed.paid||{};o.use=ed.use||null;if(ed.nomatch)o.nomatch=ed.nomatch}if(ed.myrTx&&o.myr===ed.myr)o.myrTx=true;
     const i=t.exp.findIndex(z=>z.id===o.id),dup=i<0&&t.exp.find(z=>z.date===o.date&&z.cur===o.cur&&Math.abs(z.amt-o.amt)<0.005);
     if(dup&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Add it anyway';return A.toast('You already added '+dup.desc+' for the same amount on this date.')}
     if(i>=0)t.exp[i]=o;else t.exp.push(o);if(t.bills)syncBill(t,o);A.close();done();A.toast(t.bills?(i>=0?'Bill updated':'Bill added. Your share is in My spending.'):i>=0?'Expense updated':'Expense added');if(t.bills)setTimeout(checkBills,500)}
@@ -404,7 +407,7 @@ document.addEventListener('click',e=>{
   else if(a==='typerate'){if(needTrip())return;A.open(A.hd('Exchange rate')+'<label class="field">1 '+esc(t.cur)+' = RM<input id="rRate" inputmode="decimal" value="'+esc(t.rate||'')+'"></label><p class="small muted" style="margin:0">Use the rate your card or money changer really gave you.</p><button class="btn primary" data-t="saverate">Save rate</button>')}
   else if(a==='saverate'){const v=num($('#rRate').value);if(!v)return A.toast('Type a rate first.');t.rate=v;t.rateOn=A.today;A.close();done()}
   else if(a==='match'){if(!needTrip())matchSheet()}
-  else if(a==='applymatch'){let n=0;pairs.forEach((c,i)=>{if($('#mk'+i).checked){c.e.myr=c.x.amt;c.e.txId=c.x.id;n++}});A.close();done();A.toast(n+' expenses now use the exact RM from your statement')}
+  else if(a==='applymatch'){let n=0;pairs.forEach((c,i)=>{if($('#mk'+i).checked){c.e.myr=c.x.amt;c.e.txId=c.x.id;c.e.myrTx=true;n++}});if(t.pushed)pushShare(t,true);A.close();done();A.toast(n+' expenses now use the exact RM from your statement')}
   else if(a==='applyrate'){if(needTrip())return;if(!t.rate)return A.toast('Set the rate first.');let n=0;for(const z of t.exp)if(z.cur===t.cur&&z.myr==null){z.rate=t.rate;n++}done();A.toast(n+' expenses now use 1 '+t.cur+' = RM '+(+t.rate.toPrecision(5)))}
 });
 document.addEventListener('change',e=>{const t=e.target;
@@ -422,6 +425,6 @@ document.addEventListener('input',e=>{const g=e.target;if(/^x(Amt|Rate|Myr|s_.*)
 document.addEventListener('toggle',e=>{if(e.target.id==='owesBox')openOwes=e.target.open},true);
 window.MDT={relink,show,checkBills,boot,render,amounts,calc,findPairs,receipt};
 if(!$('#tabTravel').hidden)show('travel');else if($('#tabBills')&&!$('#tabBills').hidden)show('bills');
-addEventListener('hashchange',boot);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&A.ready)boot()});
+addEventListener('hashchange',()=>boot());document.addEventListener('visibilitychange',()=>{if(!document.hidden&&A.ready)boot(true)});
 if(A.ready)boot();
 })();
