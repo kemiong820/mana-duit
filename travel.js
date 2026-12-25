@@ -67,8 +67,8 @@ function render(){
   const t=trip(),c=calc(t),ts=trips(),host=$('#tabTravel');if(!host)return;
   const owedMe=t.people.reduce((s,p)=>s+Math.max(0,c.bal[p.id]),0),iOwe=t.people.reduce((s,p)=>s+Math.max(0,-c.bal[p.id]),0),due=owedMe>0.004||iOwe<0.005?owedMe:-iOwe,backAll=t.people.reduce((s,p)=>s+c.back[p.id],0);
   let h='<header class="hero"><div class="hero-in"><div class="top"><div class="months" style="flex-wrap:wrap"><select id="tripSel" aria-label="Trip">'+ts.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===t.id?' selected':'')+'>'+esc(x.name)+(x.done?' (finished)':'')+'</option>').join('')+'</select><button data-t="newtrip" style="padding:0 12px">New trip</button><button data-t="tripset" style="padding:0 12px">Edit trip</button></div></div>'+
-    '<p class="small" style="margin:0;color:var(--hero-muted)">Trips with friends.</p><div><div class="eyebrow">'+(sumToMe(c)>0&&sumToMe(c)>=iOweSum(c)?'Friends still owe you':iOweSum(c)>0?'You owe':c.moves.length?'Between your friends':'You are all settled')+'</div><p class="total"><small>RM</small>'+rm(Math.max(sumToMe(c),iOweSum(c)))+'</p></div>'+
-    '<p class="heroline">'+c.moves.slice(0,5).map(m=>(m.f==='me'?'You pay '+esc(nameOf(t,m.t)):esc(nameOf(t,m.f))+(m.t==='me'?' pays you':' pays '+esc(nameOf(t,m.t))))+' <b>'+RM(m.a)+'</b><br>').join('')+'Trip total <b>'+RM(c.total)+'</b> · your own share <b>'+RM(c.owes.me)+'</b>'+(()=>{let inn=0,out=0;for(const p of t.pay){if(p.amt>0)inn+=p.amt;else out-=p.amt}return(inn?'<br>Friends paid you back <b>'+RM(inn)+'</b>':'')+(out?'<br>You paid friends back <b>'+RM(out)+'</b>':'')})()+'</p></div></header><main class="wrap">';
+    '<p class="small" style="margin:0;color:var(--hero-muted)">Trips with friends.</p><div><div class="eyebrow">'+(sumToMe(c)>0&&sumToMe(c)>=iOweSum(c)?'Friends still owe you':iOweSum(c)>0?'You owe':'You are all settled')+'</div><p class="total"><small>RM</small>'+rm(Math.max(sumToMe(c),iOweSum(c)))+'</p></div>'+
+    '<p class="heroline">'+c.moves.slice(0,5).map(m=>(m.f==='me'?'You pay '+esc(nameOf(t,m.t)):esc(nameOf(t,m.f))+(m.t==='me'?' pays you':' still pays '+esc(nameOf(t,m.t))))+' <b>'+RM(m.a)+'</b><br>').join('')+'Trip total <b>'+RM(c.total)+'</b> · your own share <b>'+RM(c.owes.me)+'</b>'+(()=>{let inn=0,out=0;for(const p of t.pay){if(p.amt>0)inn+=p.amt;else out-=p.amt}return(inn?'<br>Friends paid you back <b>'+RM(inn)+'</b>':'')+(out?'<br>You paid friends back <b>'+RM(out)+'</b>':'')})()+'</p></div></header><main class="wrap">';
   if(t.sample)h+='<div class="card banner"><p><b>This is a sample trip.</b> <span class="muted">Start your own trip and the sample disappears.</span></p><button class="btn primary" data-t="newtrip">Start a trip</button></div>';
   h+='<div class="grid">';
   // who owes
@@ -243,7 +243,7 @@ function findPairs(t,auto){
       const GEN=/^(hotel|hotels|grab|restaurant|restoran|cafe|kedai|shop|store|mart|taxi|airport|food|lunch|dinner|ticket|tickets|tour|trip|travel|kuala|lumpur|bangkok|with|from|ride|rides)$/,wm=[...words(x.desc)].some(w=>ew.has(w)&&!GEN.test(w));if(dd<-1&&!(fixed||wm))continue;if(auto&&(e.asked|0)>=3)continue;
       if(!est)continue;const diff=Math.abs(x.amt-est)/est;if(fixed?Math.abs(x.amt-est)>0.05:diff>0.08)continue;
       let sc=diff+Math.min(5,Math.abs(dd))*0.01;if(wm)sc-=0.05;
-      cand.push({e,x,sc,sure:wm||(dd>=-1&&(fixed?true:diff<=0.03)),show:wm||fixed||dd>=-1})}}
+      cand.push({e,x,sc,sure:wm||(dd>=-1&&fixed),show:wm||fixed||dd>=-1})}}
   cand.sort((a,b)=>a.sc-b.sc);const out=[],se=new Set(),sx=new Set();
   for(const c of cand){if(se.has(c.e.id)||sx.has(c.x.id))continue;se.add(c.e.id);sx.add(c.x.id);out.push(c)}
   return out;
@@ -392,13 +392,13 @@ document.addEventListener('click',e=>{
         else if(x==='full'){e.use='full';e.txId=tx.id;tx.bill=e.id;A.S.tx=A.S.tx.filter(z=>!(z.bill===e.id&&z.auto))}
         else{e.nomatch=(e.nomatch||[]).concat(tx.id)}}
       A.save()}
-    if(bq.length)askBill();else{A.close();A.render();render();setTimeout(checkBills,400)}}
+    if(bq.length)askBill();else{A.close();A.render();render();A.toast(x==='share'?'Counted once: only your share.':x==='full'?'Counted in full, as on your statement.':'Kept as separate payments.');setTimeout(checkBills,400)}}
   else if(a==='tpick'){const ta=$('#tPeople'),have=ta.value.split(/[,\n]/).map(z=>z.trim().toLowerCase());if(!have.includes(x.toLowerCase()))ta.value=(ta.value.trim()?ta.value.trim().replace(/,\s*$/,'')+', ':'')+x;b.setAttribute('aria-pressed','true')}
   else if(a==='xcat'){ed.catSet=true;setCat(x)}
   else if(a==='xsplit'){keepShares();b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');sharesUI();prev();whoSync()}
   else if(a==='xmode'){ed.shares=ed.shares?null:{};b.setAttribute('aria-pressed',!!ed.shares);sharesUI();prev()}
-  else if(a==='payyes'||a==='payno'){const q=x.split('|'),tt=allTrips().find(z=>z.id===q[0]),pp=tt&&tt.pay.find(z=>z.id===q[1]),z=S.tx.find(z=>String(z.id)===q[2]);if(pp&&z){if(a==='payyes'){z.pcat=z.cat;z.cat='moved';z.payx=pp.id;pp.txId=z.id;pp.amt=-z.amt}else pp.nomatch=(pp.nomatch||[]).concat(z.id)}A.close();A.save();A.render();render();setTimeout(tripAsk,700)}
-  else if(a==='paynew'||a==='paynewno'){const q=x.split('|'),tt=allTrips().find(z=>z.id===q[0]),z=S.tx.find(z=>String(z.id)===q[2]);if(tt&&z){if(a==='paynew'){const pp={id:uid(),from:q[1],amt:-z.amt,date:z.date,note:'from statement',txId:z.id};tt.pay.push(pp);z.pcat=z.cat;z.cat='moved';z.payx=pp.id}else tt.payNo=(tt.payNo||[]).concat(z.id+'|'+q[1])}A.close();A.save();A.render();render();setTimeout(tripAsk,700)}
+  else if(a==='payyes'||a==='payno'){const q=x.split('|'),tt=allTrips().find(z=>z.id===q[0]),pp=tt&&tt.pay.find(z=>z.id===q[1]),z=S.tx.find(z=>String(z.id)===q[2]);if(pp&&z){if(a==='payyes'){z.pcat=z.cat;z.cat='moved';z.payx=pp.id;pp.txId=z.id;pp.amt=-z.amt}else pp.nomatch=(pp.nomatch||[]).concat(z.id)}A.close();A.save();A.render();render();A.toast(a==='payyes'||a==='paynew'?'Recorded. It is not counted again as spending.':'Okay, kept as a separate payment.');setTimeout(tripAsk,700)}
+  else if(a==='paynew'||a==='paynewno'){const q=x.split('|'),tt=allTrips().find(z=>z.id===q[0]),z=S.tx.find(z=>String(z.id)===q[2]);if(tt&&z){if(a==='paynew'){const pp={id:uid(),from:q[1],amt:-z.amt,date:z.date,note:'from statement',txId:z.id};tt.pay.push(pp);z.pcat=z.cat;z.cat='moved';z.payx=pp.id}else tt.payNo=(tt.payNo||[]).concat(z.id+'|'+q[1])}A.close();A.save();A.render();render();A.toast(a==='payyes'||a==='paynew'?'Recorded. It is not counted again as spending.':'Okay, kept as a separate payment.');setTimeout(tripAsk,700)}
   else if(a==='nomatch'){const u=A.mark();for(const c of pairs){c.e.nomatch=(c.e.nomatch||[]).concat(c.x.id);c.e.asked=(c.e.asked|0)+1}A.close();A.save();A.toast('Okay, kept separate.',u);setTimeout(tripAsk,700)}
   else if(a==='pushshare'){if(!needTrip()){pushShare(t);setTimeout(tripAsk,500)}}
   else if(a==='scan')$('#xImg').click();
