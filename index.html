@@ -261,14 +261,14 @@ input.plain{border:1px solid var(--line);background:var(--bg);border-radius:10px
 <div id="tabTravel" hidden></div>
 <div id="tabBills" hidden></div>
 <div class="wrap" style="padding-bottom:110px">
-  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 22</p></div>
+  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 23</p></div>
 </div>
 <div id="setPanel" class="scrim" hidden><div class="sheet">
   <div class="hd"><h2>Settings</h2><button class="x" id="setClose" aria-label="Close">✕</button></div>
   <div class="setgrp"><h3>Spending</h3><button class="btn" data-act="budget">Monthly budget</button><button class="btn" data-act="rec">Monthly payments</button><button class="btn" data-act="newcat">My categories</button></div>
-  <div class="setgrp"><h3>Your data</h3><button class="btn" data-act="backup">Download backup</button><button class="btn" data-act="restore">Load backup</button><button class="btn" data-act="linkFile" id="linkBtn" hidden>Choose history file</button><button class="btn" data-act="srcs">Remove a statement</button><button class="btn" data-act="copy">Copy all as CSV</button><button class="btn" data-act="clear" id="clearBtn" style="color:var(--warn)">Clear spending data</button><input type="file" id="histFile" accept=".json,application/json" hidden><p class="small" id="fileStatus" style="margin:0"></p></div>
+  <div class="setgrp"><h3>Your data</h3><button class="btn" data-act="backup">Save a backup (Files or iCloud)</button><button class="btn" data-act="restore">Load a backup</button><button class="btn" data-act="linkFile" id="linkBtn" hidden>Choose history file</button><button class="btn" data-act="srcs">Remove a statement</button><button class="btn" data-act="copy">Copy all as CSV</button><button class="btn" data-act="clear" id="clearBtn" style="color:var(--warn)">Clear spending data</button><input type="file" id="histFile" accept=".json,application/json" hidden><p class="small" id="fileStatus" style="margin:0"></p></div>
   <div class="setgrp"><h3>Security</h3><button class="btn" data-act="pw" id="pwBtn">Set password</button></div>
-  <p class="small muted">This app works offline. Statements and receipts are read on this device. Only the exchange-rate lookup uses the internet, and it sends just the currency code. Backups are not password protected, so keep them somewhere safe.</p>
+  <p class="small muted">This app works offline. Statements and receipts are read on this device. Only the exchange-rate lookup uses the internet, and it sends just the currency code. With a passcode set, backups are locked with the same passcode.</p>
 </div></div>
 
 <style>
@@ -531,7 +531,9 @@ function idb(mode,val){return new Promise(res=>{try{const r=indexedDB.open('mana
 async function writeFile(){if(!fh)return;try{const w=await fh.createWritable();await w.write(JSON.stringify(S));await w.close()}catch(e){pendH=fh;fh=null;fileStatus();toast('Could not save to the history file. Reconnect it at the bottom of the page.')}}
 function fileStatus(){$('#fileStatus').textContent=fh?'History saves automatically to "'+fh.name+'" on this computer.':pendH?'Your history file "'+pendH.name+'" needs permission again. Press Reconnect history file.':'History is kept in this browser on this device. '+(canFS?'Choose a history file to keep it on your drive as well.':'Use Download backup to keep a copy on your drive.');
   const b=$('#linkBtn');b.hidden=!canFS;b.textContent=pendH&&!fh?'Reconnect history file':fh?'Change history file':'Choose history file'}
-function adopt(d){if(d&&Array.isArray(d.tx)&&d.tx.length&&!d.sample){S=Object.assign({tx:[],rules:{},budget:null,sample:false,seq:1},d);return true}return false}
+function adopt(d){if(d&&Array.isArray(d.tx)&&((d.tx.length&&!d.sample)||(d.trips||[]).some(t=>!t.sample&&(t.exp||[]).length))){S=Object.assign({tx:[],rules:{},budget:null,sample:false,seq:1},d);if(!S.tx.length){S.sample=true;S.tx=sample()}return true}return false}
+let pendBk=null;
+function loadBk(d){const u=mark();if(adopt(d)){close();save();view.month=null;render();let tb='spend';try{tb=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}setTab(tb);toast('Backup loaded',u)}else toast('That file is not a Mana Duit backup.')}
 async function useHandle(h,readFirst){fh=h;pendH=null;if(readFirst){try{adopt(JSON.parse(await(await h.getFile()).text()))}catch(e){}}
   save();await writeFile();idb('readwrite',h);fileStatus();view.month=null;render()}
 const LKEY='manaduit.lock',canLock=!!(window.crypto&&crypto.subtle);let ck=null,csalt=null,chain=Promise.resolve();
@@ -827,7 +829,12 @@ document.addEventListener('click',e=>{
       if(pendH&&!fh){if(await pendH.requestPermission({mode:'readwrite'})==='granted')await useHandle(pendH,true);return}
       const h=await window.showSaveFilePicker({suggestedName:'Mana Duit history.json',types:[{description:'Mana Duit history',accept:{'application/json':['.json']}}]});
       await useHandle(h,S.sample);toast('History now saves to '+h.name)}catch(e){}})()}
-  else if(a==='backup'){S.lastBackup=today;save();backupLine();const u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='Mana Duit backup '+today+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+  else if(a==='backup'){S.lastBackup=today;save();backupLine();
+    (async()=>{const name='Mana Duit backup '+today+'.json';let body=JSON.stringify(S);
+      if(ck){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},ck,new TextEncoder().encode(body)));body=JSON.stringify({mdEnc:1,s:b64(csalt),iv:b64(iv),ct:b64(ct)})}
+      const file=new File([body],name,{type:'application/json'});
+      try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Mana Duit backup'});return toast('Backup saved'+(ck?'. It opens with your passcode.':''))}}catch(e){if(e&&e.name==='AbortError')return}
+      const u=URL.createObjectURL(file),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Backup downloaded'+(ck?'. It opens with your passcode.':''))})()}
   else if(a==='restore')$('#histFile').click();
   else if(a==='srcs'){const m=new Map();for(const x of S.tx)m.set(x.src,(m.get(x.src)||0)+1);
     open(hd('Remove a statement')+'<p class="muted" style="margin:0">Removes every transaction from that source, for example after a statement was read wrongly. You can upload it again afterwards.</p>'+(S.sample||!m.size?'<p class="empty">Nothing uploaded yet.</p>':[...m.entries()].map(([n,c])=>'<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto"><span class="nm">'+esc(n)+'<span class="ct small muted">'+c+' transactions</span></span><button class="btn" data-act="rmSrc" data-x="'+esc(n)+'" style="color:var(--warn)">Remove</button></div>').join('')))}
@@ -835,6 +842,10 @@ document.addEventListener('click',e=>{
     const live=new Set(S.tx.map(x=>mkey(x.desc)));for(const k in S.rules)if(!live.has(k))delete S.rules[k];
     if(!S.tx.length){S.sample=true;S.tx=sample()}save();close();view.month=null;view.src='';render();toast(c+' transactions removed',u)}
   else if(a==='settings'){$('#setPanel').hidden=false;return}
+  else if(a==='bkOpen'){const d=pendBk,pw=$('#bkPw').value;if(!d||!pw)return;
+    (async()=>{try{const salt=ub(d.s),k=await mkKey(pw,salt),pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(d.iv)},k,ub(d.ct));const o=JSON.parse(new TextDecoder().decode(pt));
+      close();pendBk=null;loadBk(o);if(!ck){ck=k;csalt=salt;try{if(/^\d+$/.test(pw))localStorage.setItem('manaduit.pinlen',pw.length)}catch(e){}save();pwLabel();toast('Backup loaded. The same passcode now locks this app.')}}
+      catch(e){toast('Wrong passcode for this backup.')}})()}
   else if(a==='rec')recSheet();
   else if(a==='saveRec'){const name=$('#rcName').value.trim(),amt=parseFloat($('#rcAmt').value.replace(/[^\d.]/g,'')),day=Math.min(31,Math.max(1,parseInt($('#rcDay').value)||1)),from=$('#rcFrom').value;
     if(!name||!amt)return toast('Fill in the name and the amount.');if(!/^\d{4}-\d{2}$/.test(from))return toast('Choose the starting month.');
@@ -880,7 +891,9 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.dataset.rv!==undefined&&t.value)setRv(t.dataset.rv,t.value);
   else if(t.id==='fCat'){view.cat=t.value;render()}else if(t.id==='fSrc'){view.src=t.value;render()}
   else if(t.id==='file'){addFiles(t.files);t.value=''}
-  else if(t.id==='histFile'&&t.files[0]){t.files[0].text().then(x=>{let ok=false;try{ok=adopt(JSON.parse(x))}catch(e){}if(ok){save();view.month=null;render();toast('History loaded')}else toast('That file is not a Mana Duit history file.')});t.value=''}});
+  else if(t.id==='histFile'&&t.files[0]){t.files[0].text().then(x=>{let d=null;try{d=JSON.parse(x)}catch(e){}
+      if(d&&d.mdEnc){pendBk=d;return open(hd('Locked backup')+'<p class="muted" style="margin:0">This backup is locked. Enter the passcode that was set when it was made.</p><label class="field">Passcode<input type="password" id="bkPw" inputmode="numeric" autocomplete="off"></label><button class="btn primary" data-act="bkOpen">Open backup</button>')}
+      loadBk(d)});t.value=''}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#scrim').hidden)close()});
 for(const ev of['dragover','drop'])document.addEventListener(ev,e=>{e.preventDefault();if(ev==='drop'&&e.dataTransfer&&e.dataTransfer.files.length){if($('#scrim').hidden||!$('#pend'))uploadSheet();addFiles(e.dataTransfer.files)}});
 
@@ -901,7 +914,7 @@ function recSheet(){syncCats();const rs=S.rec||[];
   '<label class="field">Paid with<input id="rcSrc" maxlength="30" value="Bank transfer"></label><button class="btn primary" data-act="saveRec">Add monthly payment</button>'+
   '<p class="small muted" style="margin:0">If this payment also shows in a statement you upload, it would be counted twice. Use this only for payments your statements do not show.</p>')}
 const bkDays=()=>S.lastBackup?Math.round((new Date(today)-new Date(S.lastBackup))/864e5):null;
-function backupLine(){const d=bkDays(),el=$('#bkLine');if(!el)return;el.textContent=S.sample&&!(S.trips||[]).some(t=>!t.sample&&t.exp.length)?'':d===null?'No backup yet. Open Settings and tap Download backup.':d===0?'Last backup: today.':'Last backup: '+d+(d===1?' day ago.':' days ago.');el.style.color=d===null||d>14?'var(--warn)':'var(--muted)'}
+function backupLine(){const d=bkDays(),el=$('#bkLine');if(!el)return;el.textContent=S.sample&&!(S.trips||[]).some(t=>!t.sample&&t.exp.length)?'':d===null?'No backup yet. Open Settings and tap Save a backup.':d===0?'Last backup: today.':'Last backup: '+d+(d===1?' day ago.':' days ago.');el.style.color=d===null||d>14?'var(--warn)':'var(--muted)'}
 function pwLabel(){$('#pwBtn').textContent=ck?'Password settings':'Set password'}
 let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(ck&&hidAt&&Date.now()-hidAt>120000)location.reload()});
 function setTab(t){try{localStorage.setItem('manaduit.tab',t)}catch(e){}$('#tabSpend').hidden=t!=='spend';$('#tabTravel').hidden=t!=='travel';$('#tabBills').hidden=t!=='bills';
@@ -925,7 +938,7 @@ function start(hot){
     $('#lockForm').addEventListener('submit',e=>{e.preventDefault();tryIt($('#lockPw').value)});
     return}
   load(hot);boot2();afterStart()}
-const VER=22;
+const VER=23;
 function checkUpd(){fetch('version.json?_='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j&&j.v>VER){$('#updBar').hidden=false;$('#updBtn').onclick=()=>location.replace(location.pathname+'?v='+j.v)}}).catch(()=>{})}
 checkUpd();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 document.querySelectorAll('details[data-fold]').forEach(d=>{try{d.open=localStorage.getItem('manaduit.fold.'+d.dataset.fold)==='1'}catch(e){}d.addEventListener('toggle',()=>{try{localStorage.setItem('manaduit.fold.'+d.dataset.fold,d.open?'1':'0')}catch(e){}})});
@@ -936,7 +949,7 @@ function welcome(){let seen=true;try{seen=!!localStorage.getItem('manaduit.seen'
    '<li><span class="n">1</span><div><b>'+(safari?'Put it on your Home Screen':'Open it from your Home Screen icon')+'</b><div class="small muted">'+(safari?'Tap Share, then Add to Home Screen, and always open it from that icon.':'Always use the same icon, so your data is in one place.')+'</div></div></li>'+
    '<li><span class="n">2</span><div><b>Set a passcode</b><div class="small muted">Optional. It locks the app and encrypts your data.</div><button class="btn" data-act="pw" style="margin-top:6px">Set passcode</button></div></li>'+
    '<li><span class="n">3</span><div><b>Add your first statement</b><div class="small muted">A PDF, CSV or screenshot from your bank, TnG or ShopeePay.</div><button class="btn primary" data-act="upload" style="margin-top:6px">Add statement</button></div></li></ol>'+
-   '<button class="btn" data-act="close">Look around first</button>',true);
+   '<p class="small muted" style="margin:0">Moving from another phone?</p><button class="btn" data-act="restore">Load a backup</button><button class="btn" data-act="close">Look around first</button>',true);
   try{localStorage.setItem('manaduit.seen','1')}catch(e){}}
 function afterStart(){setTimeout(welcome,400);if(navigator.standalone===false&&/iPhone|iPad|iPod/.test(navigator.userAgent))$('#safariNote').hidden=false;fileStatus();if(canFS)idb('readonly').then(async h=>{if(!h||!h.queryPermission)return;if(await h.queryPermission({mode:'readwrite'})==='granted')useHandle(h,true);else{pendH=h;fileStatus()}})}
 const H=window.claude&&window.claude.hot;
@@ -945,6 +958,6 @@ if(H&&H.ready)H.ready(start);else start(H&&H.data||{});
 })();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
-<script src="travel.js?v=22"></script>
+<script src="travel.js?v=23"></script>
 </body>
 </html>
