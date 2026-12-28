@@ -291,17 +291,17 @@ function pnum(x){const dm=/[.,](\d{1,2})$/.exec(x);return dm?parseFloat(x.slice(
 /* Shop, date, currency, line items, tax and total from receipt text. Built for noisy on-device reading. */
 function receipt(text,today){
   const L=text.split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
-  const dec=(text.match(/\d+\.\d{2}(?!\d)/g)||[]).length>=3; // prices carry cents, or whole numbers (yen, won, dong)
+  const dec=(text.match(/\d+\.\d{2}(?!\d)/g)||[]).length>=1; // prices carry cents, or whole numbers (yen, won, dong)
   const price=line=>{const re=dec?/-?\d{1,3}(?:,\d{3})*\.\d{2}(?!\d)/g:/-?\d{1,3}(?:[,.]\d{3})+(?!\d)|-?\d{2,7}(?!\d)/g;let m,last=null;
     while(m=re.exec(line)){const b=line[m.index-1]||'',a=line[m.index+m[0].length]||'';if(/[\/:#@\d]/.test(b)||/[\/:%]/.test(a))continue;last=m}
     if(!last||line.length-(last.index+last[0].length)>8)return null;
     return{v:pnum(last[0].replace('-',''))*(last[0][0]==='-'?-1:1),name:line.slice(0,last.index)}};
   const cap=t=>{const m=/[A-Z][A-Za-z'&.]*[a-z][A-Za-z'&.]*(?:\s+[A-Za-z'&.]{2,})*/.exec(t.replace(/\(.*?\)/g,' '));return m?m[0].trim():''};
-  const items=[];let total=null,amountLine=null,rounding=0,tax=0,seenSum=false,cur=null;const taxNames=[];
+  const items=[];let total=null,amountLine=null,rounding=0,tax=0,seenSum=false,cur=null,disc=0,paid=null;const taxNames=[],totals=[];
   for(let line of L){
     const low=line.toLowerCase();
     if(seenSum&&/payment|change|cash|tunai|baki|tender|summary|thank/.test(low))break; // past the totals: nothing more to read
-    if(/item count|summary|receipt no|table|close (at|by)|tel\b|invoice|payment|change|cash|tunai|baki|tender|card|visa|master/.test(low)){cur=null;continue}
+    if(/item count|summary|receipt no|table|close (at|by)|tel\b|invoice|payment|change|cash|tunai|baki|tender|card|visa|master/.test(low)){if(/cash|tunai|tender|paid|bayar/.test(low)&&!/change|baki/.test(low)){const pp=price(line);if(pp&&pp.v>0)paid=pp.v}cur=null;continue}
     const each=/\/\s?each/.test(low);if(each)line=line.replace(/\(?[\d.,]+\s?\/\s?each\)?/i,' ');
     const p=each?null:price(line);
     if(!p){ // a line with no price can carry the item's readable name
@@ -309,10 +309,10 @@ function receipt(text,today){
       continue}
     const n=p.name.toLowerCase();
     if(/sub\s?-?total|小計|小计/.test(n)){seenSum=true;cur=null;continue}
-    if(/discount|diskaun/.test(n)){seenSum=true;tax-=Math.abs(p.v);cur=null;continue}
+    if(/discount|diskaun|voucher|promo|rebate|redeem|potongan|\bless\b|member|deposit paid/.test(n)||(p.v<0&&!/round/.test(n))){tax-=Math.abs(p.v);disc+=Math.abs(p.v);cur=null;continue}
     if(/round/.test(n)){seenSum=true;rounding+=p.v;cur=null;continue}
-    if(/tax|sst|gst|vat|service|svc|\bs\.?c\b|charge|cukai|caj|税|サービス/.test(n)&&!/内|incl/.test(n)){seenSum=true;tax+=p.v;taxNames.push(cap(p.name)||p.name.trim());cur=null;continue}
-    if(/final|grand|total|jumlah|合計|合计|รวม|tổng|nett?\b|amount due/.test(n)){seenSum=true;if(total===null||p.v>total)total=p.v;cur=null;continue}
+    if(/tax|sst|gst|vat|service|svc|\bs\.?c\b|charge|cukai|caj|\btips?\b|gratuity|税|サービス/.test(n)&&!/内|incl/.test(n)){seenSum=true;tax+=p.v;taxNames.push(cap(p.name)||p.name.trim());cur=null;continue}
+    if(/final|grand|total|jumlah|合計|合计|รวม|tổng|nett?\b|amount due/.test(n)){seenSum=true;totals.push(p.v);if(total===null||p.v>total)total=p.v;cur=null;continue}
     if(/^amount\b/.test(n)){seenSum=true;amountLine=p.v;cur=null;continue}
     if(seenSum||p.v<=0||!/[A-Za-z\u00c0-\uffff]/.test(p.name)){cur=null;continue}
     const own=cap(p.name),ok=own.length>=5||(own.length>=3&&/^[^A-Za-z0-9]*[A-Z]/.test(p.name));cur={n:ok?own:'',p:p.v,auto:!ok};items.push(cur);
@@ -326,8 +326,16 @@ function receipt(text,today){
   let date='';const ym=/\b(20\d{2})[\/.-](\d{1,2})[\/.-](\d{1,2})\b/.exec(text);if(ym&&+ym[2]>=1&&+ym[2]<=12&&+ym[3]>=1&&+ym[3]<=31){const iso=ym[1]+'-'+ym[2].padStart(2,'0')+'-'+ym[3].padStart(2,'0');if(iso<=(today||'9999'))date=iso}
   const dm=date?null:/\b(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4})\b/.exec(text);
   if(dm){const q=dm[1].split(/[\/.-]/).map(Number),y=q[2]<100?2000+q[2]:q[2],iso=y+'-'+String(q[1]).padStart(2,'0')+'-'+String(q[0]).padStart(2,'0');if(q[1]>=1&&q[1]<=12&&q[0]>=1&&q[0]<=31&&iso<=(today||'9999'))date=iso}
-  const ccy=/\bMYR\b|\bRM\s?\d/.test(text)?'MYR':(/\b(JPY|THB|SGD|IDR|KRW|CNY|HKD|TWD|VND|PHP|USD|EUR|GBP|AUD|INR)\b/.exec(text)||[])[1]||(/฿/.test(text)?'THB':/₩/.test(text)?'KRW':/₫/.test(text)?'VND':'');
-  return{items,total,extra:total!==null?r2(total-sum):r2(tax+rounding),taxNames,shop:head.join(' ').slice(0,60),date,ccy};
+  const ccy=/\bMYR\b|\bRM\s?\d/.test(text)?'MYR':/[¥￥円]|\byen\b/i.test(text)?'JPY':/\bRp\.?\s?\d/.test(text)?'IDR':/S\$\s?\d/.test(text)?'SGD':(/\b(JPY|THB|SGD|IDR|KRW|CNY|HKD|TWD|VND|PHP|USD|EUR|GBP|AUD|INR)\b/.exec(text)||[])[1]||(/฿/.test(text)?'THB':/₩/.test(text)?'KRW':/₫/.test(text)?'VND':'');
+  const warns=[],f2=v=>(dec?v.toFixed(2):String(Math.round(v))),totalRead=totals.length>0||amountLine!==null;
+  if(items.length&&totalRead){const exp=r2(sum+tax+rounding),gap=r2(total-exp);if(Math.abs(gap)>(dec?0.05:1))warns.push('The items and charges read come to '+f2(exp)+', but the total on the receipt is '+f2(total)+'. An item, a discount or a charge was probably missed or misread. Check the items before you use this split.');else if(sum>0&&(tax+disc)/sum>0.3)warns.push('Tax and service come to more than 30% of the items. An item may have been read as a charge: check the items.')}
+  if(items.length&&!totalRead)warns.push('No total line was found, so the total is worked out from the items that were read. Compare it with your receipt.');
+  if(!items.length&&totalRead)warns.push('Only the total was read, not the items. You can still split it equally, or type each person\'s amount.');
+  {const ds=[...new Set(totals.map(v=>f2(v)))];if(ds.length>1)warns.push('More than one total is printed ('+ds.join(', ')+'). The largest was used: check it is the amount you paid.')}
+  if(paid!==null&&total!==null&&totals.length===0&&Math.abs(paid-total)<0.005)warns.push('This amount is the cash handed over, not a total line. Check it against your receipt.');
+  if(disc>0)warns.push('A discount or voucher of '+f2(disc)+' was found and taken off.');
+  if(ccy&&ccy!=='MYR')warns.push('This receipt looks like '+ccy+', not ringgit. Check the currency before saving.');else if(!ccy&&!dec&&total!==null&&total>=500)warns.push('The prices have no sen and no RM. Is this receipt in another currency (yen, won, rupiah, dong)? Check the currency.');
+  return{items,total,extra:total!==null?r2(total-sum):r2(tax+rounding),taxNames,shop:head.join(' ').slice(0,60),date,ccy,warns};
 }
 let rc=null;
 function itemsSheet(){
@@ -359,7 +367,7 @@ async function scan(file){
     $('#xAmt').value=tot;if(r.shop&&!$('#xDesc').value){$('#xDesc').value=r.shop;if(!ed.catSet&&!ed.id){const k=guessType(r.shop);if(k)setCat(k)}}if(r.date)$('#xDate').value=r.date;moreSum();
     const cur=$('#xCur').value;
     rc=r.items.length>=1?{items:r.items.map(i=>({n:i.n,p:i.p,who:ids(t)})),extra:r.extra,total:tot,taxNames:r.taxNames}:null;
-    box.innerHTML='<div class="scanres"><div class="small muted">Read from the receipt</div><div style="font:800 26px var(--display)">'+esc(fx(tot,cur))+'</div>'+
+    box.innerHTML='<div class="scanres"><div class="small muted">Read from the receipt</div><div style="font:800 26px var(--display)">'+esc(fx(tot,cur))+'</div>'+(r.warns||[]).map(x=>'<p class="small" style="margin:6px 0 0;padding:8px 10px;border-radius:10px;background:rgba(240,180,0,.18);font-weight:600">'+esc(x)+'</p>').join('')+
       '<div class="small muted">'+(r.shop?esc(r.shop)+' · ':'')+(r.items.length?r.items.length+(r.items.length>1?' items':' item')+(r.extra>0.004?' · service, tax and rounding '+r.extra.toLocaleString('en-MY',{maximumFractionDigits:2}):''):'items could not be read, you can type them')+'</div>'+
       '<button class="btn primary" data-t="items" style="width:100%;margin-top:10px">Choose who had what</button><div class="small muted" style="margin-top:6px">Or leave it and everyone below shares it equally.</div>'+
       (c.length?'<details style="margin-top:4px"><summary class="small">Wrong amount? Other numbers found</summary><div class="chips" style="padding-top:6px">'+c.slice(0,5).map(o=>'<button class="chip sm" data-t="pick" data-x="'+o.v+'">'+o.v.toLocaleString('en-MY',{maximumFractionDigits:2})+'</button>').join('')+'</div></details>':'')+'<details><summary class="small">Show what the phone read</summary><pre style="white-space:pre-wrap;font-size:11px;margin:6px 0 0;max-height:220px;overflow:auto">'+esc(text)+'</pre></details></div>';
