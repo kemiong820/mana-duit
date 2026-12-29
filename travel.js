@@ -361,7 +361,7 @@ async function scan(file){
   try{
     const text=await A.ocr(file,pc=>{if($('#xBar')){$('#xBar').style.width=pc+'%';$('#xPct').textContent=pc+'%'}}),r=receipt(text,A.today),c=amounts(text).filter(o=>o.v!==r.total);if(!$('#xScan'))return;
     if(r.total===null&&!c.length){box.innerHTML='<p style="margin:8px 0">No amount could be read from that picture. Type it in below.</p>';return}
-    const t=trip(),tot=r.total!==null?r.total:c[0].v;
+    const t=trip(),tot=r.total!==null?r.total:c[0].v;if(r.total===null)r.warns.unshift('No total line was found. This amount is the largest number read and may be the cash handed over. Check it against your receipt.');
     if(t.bills&&r.ccy&&r.ccy!=='MYR')A.toast('This receipt looks like '+r.ccy+', not ringgit. Bills are in RM. For a trip, use the Travel tab.');
     if(r.ccy&&[...$('#xCur').options].some(o=>o.value===r.ccy)&&$('#xCur').value!==r.ccy){$('#xCur').value=r.ccy;$('#xRate').value=r.ccy==='MYR'?1:r.ccy===t.cur?(t.rate||''):'';if(r.ccy!=='MYR'&&r.ccy!==t.cur)fetchRate(r.ccy).then(v=>{if($('#xRate')){$('#xRate').value=+v.toPrecision(5);prev()}},()=>{})}
     $('#xAmt').value=tot;if(r.shop&&!$('#xDesc').value){$('#xDesc').value=r.shop;if(!ed.catSet&&!ed.id){const k=guessType(r.shop);if(k)setCat(k)}}if(r.date)$('#xDate').value=r.date;moreSum();
