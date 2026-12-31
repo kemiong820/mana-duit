@@ -103,11 +103,12 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
     </div>
     <div>
       <div class="eyebrow" id="heroEyebrow">You really spent</div>
-      <p class="total" id="total"></p>
+      <div class="sumrow"><p class="total" id="total"></p><div id="ringBox"></div></div>
       <p class="small" id="chk" hidden style="margin:6px 0 0"></p>
     </div>
     <p class="heroline" id="heroLine"></p>
     <div id="budgetBox"></div>
+    <div id="ioBox"></div>
   </div>
 </header>
 
@@ -118,6 +119,20 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
 @media (min-width:860px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.span2{grid-column:1/-1}}
 .card>h2{margin-bottom:12px}
 .card>h2+.small{margin:-8px 0 12px}
+</style>
+<style>
+.sumrow{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}.sumrow .total{flex:1 1 auto;min-width:0}
+.ring{position:relative;width:84px;height:84px;flex:none}.ring svg{display:block}.ring div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 19px/1 var(--display);color:var(--hero-ink)}.ring div span{font:600 10px/1.2 var(--body);color:var(--hero-muted);margin-top:3px}
+.io{display:flex;gap:8px;flex-wrap:wrap}.io div{flex:1 1 96px;min-width:0;background:#ffffff14;border-radius:14px;padding:8px 10px}.io span{display:block;font-size:11px;color:var(--hero-muted);font-weight:700;letter-spacing:.04em;text-transform:uppercase}.io b{font-size:14px;overflow-wrap:anywhere}.io .lo b{color:var(--pop)}.io .sh b{color:#F08A73}
+.pcards{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding:2px 2px 8px;margin:0 -2px;scrollbar-width:none}.pcards::-webkit-scrollbar{display:none}
+.pcard{flex:none;width:min(272px,78%);min-height:152px;border:0;border-radius:20px;padding:14px 16px;color:#fff;text-align:left;scroll-snap-align:start;display:flex;flex-direction:column;gap:2px;box-shadow:0 8px 20px rgba(19,35,31,.16);position:relative}
+.pcard .nm{font:800 15px/1.25 var(--display);overflow-wrap:anywhere;padding-right:44px}.pcard .ty{font-size:12px;opacity:.85}.pcard .sp{font:800 26px/1.1 var(--display);letter-spacing:-.02em;margin-top:auto;padding-top:14px}.pcard .sp small{font-size:13px;font-weight:700;opacity:.85;margin-right:4px;letter-spacing:0}
+.pcard .ft{display:flex;justify-content:space-between;gap:8px;font-size:12px;opacity:.9;flex-wrap:wrap}.pcard .chip{position:absolute;right:16px;top:14px;width:34px;height:24px;border-radius:6px;background:#ffffff47}
+.pcard.on{outline:3px solid var(--pop);outline-offset:2px}.pcard.on .chip{background:var(--pop)}
+.pdots{display:flex;gap:5px;justify-content:center;margin-top:4px;min-height:6px}.pdots i{width:6px;height:6px;border-radius:99px;background:var(--line)}.pdots i.on{width:18px;background:var(--accent)}
+.mm{display:flex;align-items:flex-end;gap:8px;height:118px}.mm button{flex:1 1 0;min-width:0;height:100%;background:none;border:0;padding:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;text-align:center;font-size:11px;color:var(--muted);font-weight:600}.mm button b{font-size:11px;color:var(--ink);margin-bottom:2px}.mm button i{display:block;background:var(--track);border-radius:6px 6px 0 0;margin-bottom:4px;min-height:3px}.mm button.on i{background:var(--accent)}.mm button.on{color:var(--ink)}
+.crow .ic{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--track);margin-right:8px;font-size:16px;vertical-align:middle}
+#chart .b.pk{fill:var(--warn)}
 </style>
 <main class="wrap">
   <div class="card banner" id="sampleBanner" hidden>
@@ -152,9 +167,17 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
 .lrow.on{background:var(--track);padding-left:6px;padding-right:6px}
 </style>
     <section class="card" aria-labelledby="hSrc">
-      <h2 id="hSrc">Where you paid from</h2>
-      <div class="stack" id="srcStack" role="img" aria-label="Share of spending by source"></div>
-      <div class="legend" id="srcLegend"></div>
+      <h2 id="hSrc">By card and wallet</h2>
+      <p class="small muted" id="srcHint">Swipe to see each one. Tap a card to see its payments.</p>
+      <div class="pcards" id="srcCards"></div>
+      <div class="pdots" id="srcDots" aria-hidden="true"></div>
+      <div class="stack" id="srcStack" hidden></div>
+      <div class="legend" id="srcLegend" hidden></div>
+    </section>
+    <section class="card" id="mmCard" aria-labelledby="hMm" hidden>
+      <h2 id="hMm">Month by month</h2>
+      <p class="small muted" id="mmSub"></p>
+      <div class="mm" id="mmBars"></div>
     </section>
 
 <style>
@@ -171,6 +194,7 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
     <section class="card" aria-labelledby="hCat">
       <h2 id="hCat">What it went on</h2>
       <p class="small muted">Tap a category to see its transactions.</p>
+      <div class="stack" id="catStack" role="img" aria-label="Share of spending by category"></div>
       <div id="catList"></div>
       <div id="notCounted"></div>
     </section>
@@ -264,7 +288,7 @@ input.plain{border:1px solid var(--line);background:var(--bg);border-radius:10px
 <div id="tabTravel" hidden></div>
 <div id="tabBills" hidden></div>
 <div class="wrap" style="padding-bottom:110px">
-  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 67</p></div>
+  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 68</p></div>
 </div>
 <div id="setPanel" class="scrim" hidden><div class="sheet">
   <div class="hd"><h2>Settings</h2><button class="x" id="setClose" aria-label="Close">✕</button></div>
@@ -652,6 +676,9 @@ function render(){
   if(S.budget&&!all){const p=total/S.budget,left=S.budget-total;
     bb.innerHTML='<div class="budget'+(left<0?' over':'')+'"><div class="bar"><span style="width:'+Math.min(100,p*100).toFixed(1)+'%"></span></div><div class="small">'+(left>=0?'<b>'+RM(left)+'</b> left of your '+RM(S.budget)+' budget':'<b>'+RM(-left)+'</b> over your '+RM(S.budget)+' budget')+'</div></div>';
   }else bb.innerHTML=all?'':'<button class="linkbtn" data-act="budget">Set a monthly budget</button>';
+  {const rb=$('#ringBox');if(S.budget&&!all&&S.budget>0){const p=Math.max(0,total/S.budget),C=2*Math.PI*36;rb.innerHTML='<div class="ring" role="img" aria-label="'+Math.round(p*100)+' percent of your budget used"><svg viewBox="0 0 84 84" width="84" height="84"><circle cx="42" cy="42" r="36" fill="none" stroke="#ffffff1f" stroke-width="9"/><circle cx="42" cy="42" r="36" fill="none" stroke="'+(p>1?'#F08A73':'var(--pop)')+'" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+(Math.min(1,p)*C).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 42 42)"/></svg><div>'+Math.round(p*100)+'%<span>of budget</span></div></div>'}else rb.innerHTML='';
+   const io=$('#ioBox'),ownIn=new Set(S.tx.filter(t=>t.mv||t.ask).map(t=>t.mv||t.ask)),inc=all?0:tx.filter(t=>t.dir==='in'&&t.cat==='in'&&!t.own&&!ownIn.has(t.id)).reduce((s,t)=>s+t.amt,0);
+   io.innerHTML=inc>0?'<div class="io"><div><span>Money in</span><b>'+RM(inc)+'</b></div><div><span>Money out</span><b>'+RM(total)+'</b></div><div class="'+(inc-total>=0?'lo':'sh')+'"><span>'+(inc-total>=0?'Left over':'Short by')+'</span><b>'+RM(Math.abs(inc-total))+'</b></div></div>':'';}
   // sources
   let bySrc=group(sp,t=>t.src);
   if(bySrc.length>6){const rest=bySrc.slice(5);bySrc=bySrc.slice(0,5);bySrc.push(['Other sources',rest.reduce((s,r)=>s+r[1],0)])}
@@ -659,9 +686,23 @@ function render(){
   const col=n=>n==='Other sources'?'var(--s6)':'var(--s'+(Math.min(order.indexOf(n),5)+1)+')';
   $('#srcStack').innerHTML=bySrc.map(([n,v])=>'<span style="flex:'+Math.max(v,.001)+';background:'+col(n)+'" title="'+esc(n)+' '+RM(v)+'"></span>').join('');
   $('#srcLegend').innerHTML=bySrc.length?bySrc.map(([n,v])=>'<button class="lrow'+(view.src===n?' on':'')+'" data-src="'+esc(n)+'"><span class="sw" style="background:'+col(n)+'"></span><span class="nm">'+esc(n)+'</span><span>'+RM(v)+'</span><span class="pc">'+(v>0&&total>0?Math.round(v/Math.max(total,bySrc.reduce((q,z)=>q+Math.max(0,z[1]),0))*100)+'%':'')+'</span></button>').join(''):'<p class="empty">No spending here yet.</p>';
+  {const host=$('#srcCards'),keep=host.scrollLeft,GR=['linear-gradient(135deg,#B8862B,#7A5512)','linear-gradient(135deg,#1C5FB8,#123B78)','linear-gradient(135deg,#0E6B57,#0A4337)','linear-gradient(135deg,#B23A22,#7A2413)','linear-gradient(135deg,#6B4FB3,#41307A)','linear-gradient(135deg,#5C6B66,#39443F)'],posT=bySrc.reduce((q,z)=>q+Math.max(0,z[1]),0);
+   host.innerHTML=bySrc.map(([n,v])=>{const rows=sp.filter(t=>t.dir==='out'&&(n==='Other sources'?!bySrc.some(z=>z[0]===t.src):t.src===n)),tc=group(rows,t=>t.cat)[0],kind=/card|kad|visa|master|amex/i.test(n)?'Card':WALLET.test(n)?'Wallet':/pay ?later|atome/i.test(n)?'Pay later':/cash/i.test(n)?'Cash':'Account',gi=n==='Other sources'?5:Math.min(order.indexOf(n),5);
+     return '<button class="pcard'+(view.src===n?' on':'')+'"'+(n==='Other sources'?'':' data-src="'+esc(n)+'"')+' style="background:'+GR[gi]+'"><span class="chip"></span><span class="nm">'+esc(n)+'</span><span class="ty">'+kind+' · '+rows.length+(rows.length===1?' payment':' payments')+'</span><span class="sp"><small>RM</small>'+rm(v)+'</span><span class="ft"><span>'+(v>0&&posT>0?Math.round(v/posT*100)+'% of '+(all?'this period':'this month'):'')+'</span><span>'+(tc&&tc[1]>0?'Most: '+esc((CN[tc[0]]||tc[0]).split(' ')[0]):'')+'</span></span></button>'}).join('')||'<p class="empty">No spending here yet.</p>';
+   $('#srcHint').hidden=bySrc.length<1;$('#srcHint').textContent=bySrc.length>1?'Swipe to see each one. Tap a card to see its payments.':'Tap the card to see its payments.';
+   const dots=$('#srcDots'),nd=bySrc.length>1?bySrc.length:0,setDot=()=>{const c=host.querySelector('.pcard'),w=c?c.offsetWidth+12:1,i=Math.min(nd-1,Math.max(0,Math.round(host.scrollLeft/w)));dots.innerHTML=Array.from({length:nd},(_,j)=>'<i'+(j===i?' class="on"':'')+'></i>').join('')};
+   host.scrollLeft=keep;setDot();host.onscroll=setDot;}
+  {const mc=$('#mmCard'),six=ms.slice(Math.max(0,ms.indexOf(view.month)-5),ms.indexOf(view.month)+1);
+   if(!all&&six.length>=2){const vals=six.map(m=>Math.max(0,sum(S.tx.filter(t=>t.date.startsWith(m)&&counted(t))))),mx=Math.max(1,...vals),kf=v=>v>=10000?Math.round(v/1000)+'k':v>=1000?(v/1000).toFixed(1)+'k':String(Math.round(v)),pv=vals[vals.length-2],cv=vals[vals.length-1],part=view.month===today.slice(0,7);
+     mc.hidden=false;$('#mmSub').innerHTML=part?'This month is not finished yet.':pv>0?'<b>'+RM(Math.abs(cv-pv))+(cv>=pv?' more':' less')+'</b> than '+MN[+six[six.length-2].slice(5)-1]:'';
+     $('#mmBars').innerHTML=six.map((m,j)=>'<button'+(m===view.month?' class="on"':'')+' data-mm="'+m+'" aria-label="'+mLabel(m)+', '+RM(vals[j])+'"><b>'+kf(vals[j])+'</b><i style="height:'+Math.max(3,vals[j]/mx*72).toFixed(0)+'px"></i>'+MN[+m.slice(5)-1].slice(0,3)+'</button>').join('')}
+   else mc.hidden=true}
   // categories
   const byCat=group(sp,t=>t.cat),top=byCat.length?byCat[0][1]:1;
-  $('#catList').innerHTML=byCat.length?byCat.map(([c,v])=>'<button class="crow'+(view.cat===c?' on':'')+'" data-cat="'+c+'"><span class="hd"><span class="nm">'+esc(CN[c]||c)+'<span class="pc">'+(v>0&&total>0?Math.round(v/Math.max(total,byCat.reduce((q,z)=>q+Math.max(0,z[1]),0))*100)+'%':v<0?'refunds':'')+'</span></span><span>'+RM(v)+'</span></span><span class="tr"><span style="width:'+(v>0&&top>0?Math.min(100,v/top*100):0).toFixed(1)+'%"></span></span></button>').join(''):'<p class="empty">No spending here yet.</p>';
+  const CC={food:'#f47230',groceries:'#00b894',transport:'#257de0',shopping:'#ee7fac',bills:'#B23A22',subs:'#6B4FB3',health:'#1BA39C',fun:'#f2a600',sports:'#4C9A2A',fees:'#7A5512',transfer:'#5C6B66',cash:'#39443F',other:'#8b9590'};{const pos=byCat.filter(z=>z[1]>0),pt=pos.reduce((q,z)=>q+z[1],0);
+   $('#catStack').innerHTML=pos.map(([c,v])=>'<span style="flex:'+v+';background:'+(CC[c]||'#9aa6a0')+'" title="'+esc(CN[c]||c)+' '+Math.round(v/pt*100)+'%"></span>').join('');$('#catStack').hidden=pos.length<2}
+  const CI={food:'🍜',groceries:'🛒',transport:'🚗',shopping:'🛍️',bills:'💡',subs:'📺',health:'💊',fun:'🎉',sports:'🏸',fees:'🛡️',transfer:'🤝',cash:'💵',other:'❔'};
+  $('#catList').innerHTML=byCat.length?byCat.map(([c,v])=>'<button class="crow'+(view.cat===c?' on':'')+'" data-cat="'+c+'"><span class="hd"><span class="nm"><span class="ic" aria-hidden="true">'+(CI[c]||'🏷️')+'</span>'+esc(CN[c]||c)+'<span class="pc">'+(v>0&&total>0?Math.round(v/Math.max(total,byCat.reduce((q,z)=>q+Math.max(0,z[1]),0))*100)+'%':v<0?'refunds':'')+'</span></span><span>'+RM(v)+'</span></span><span class="tr"><span style="width:'+(v>0&&top>0?Math.min(100,v/top*100):0).toFixed(1)+'%;background:'+(CC[c]||'var(--accent)')+'"></span></span></button>').join(''):'<p class="empty">No spending here yet.</p>';
   const mv=sum(tx.filter(t=>t.dir==='out'&&t.cat==='moved'&&!((t.bill||t.tripx||t.payx)&&('pcat' in t)))),shv=sum(tx.filter(t=>t.dir==='out'&&t.cat==='moved'&&(t.bill||t.tripx||t.payx)&&('pcat' in t)));
   $('#notCounted').innerHTML=mv>0?'<p class="note small muted"><b>'+RM(mv)+' not counted.</b> Card payments, wallet top-ups and pay-later repayments are money moving between your own accounts. The real spending shows up in the wallet or pay-later statement, so counting both would double it.</p>':'';
   {const cv=S.cashOff?sum(tx.filter(t=>t.dir==='out'&&t.cat==='cash').map(t=>({amt:t.amt,dir:'out',cat:'x'}))):0;if(cv>0)$('#notCounted').innerHTML+='<p class="note small muted"><b>'+RM(cv)+' taken out as cash, not counted.</b> You chose to type in what you spend the cash on.</p>'}
@@ -718,7 +759,7 @@ function chart(sp,all){
   for(const f of[1,.5]){const y=T+ph*(1-f);h+='<line class="g" x1="0" x2="'+W+'" y1="'+y+'" y2="'+y+'"/><text x="'+W+'" y="'+(y-3)+'" text-anchor="end">RM '+Math.round(max*f).toLocaleString('en-MY')+'</text>'}
   h+='<line class="g" x1="0" x2="'+W+'" y1="'+(T+ph)+'" y2="'+(T+ph)+'"/>';
   bars.forEach((b,j)=>{const x=L+j*slot+(slot-bw)/2,bh=b.v/max*ph;
-    if(b.v>0)h+='<rect class="b'+(view.sel===b.k?' sel':'')+'" x="'+x.toFixed(1)+'" y="'+(T+ph-bh).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+bh.toFixed(1)+'" rx="'+Math.min(2,bw/2)+'"/>';
+    if(b.v>0)h+='<rect class="b'+(view.sel===b.k?' sel':(!all&&b.v===raw&&bars.filter(z=>z.v>0).length>2?' pk':''))+'" x="'+x.toFixed(1)+'" y="'+(T+ph-bh).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+bh.toFixed(1)+'" rx="'+Math.min(2,bw/2)+'"/>';
     if(b.l)h+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-5)+'" text-anchor="middle">'+b.l+'</text>';
     h+='<rect class="hit" data-k="'+b.k+'" x="'+(L+j*slot).toFixed(1)+'" y="0" width="'+slot.toFixed(1)+'" height="'+(H-B)+'"><title>'+esc(b.full)+' · '+RM(b.v)+'</title></rect>'});
   $('#chart').innerHTML=h;
@@ -962,6 +1003,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='allBtn'){const ms=months();view.month=view.month==='all'?ms[ms.length-1]:'all';view.sel=null;render()}
   else if(b.id==='moreBtn'){view.limit+=60;render()}
   else if(b.dataset.cat){view.cat=view.cat===b.dataset.cat?'':b.dataset.cat;view.limit=40;render();if(view.cat)$('#txCard').scrollIntoView({behavior:'smooth'})}
+  else if(b.dataset.mm){view.month=b.dataset.mm;view.sel=null;view.limit=40;render()}
   else if(b.dataset.src){view.src=view.src===b.dataset.src?'':b.dataset.src;view.limit=40;render();if(view.src)$('#txCard').scrollIntoView({behavior:'smooth'})}
   else if(b.dataset.ren!==undefined){keepEdit();const k=b.dataset.ren,list=S.tx.filter(x=>mkey(x.desc)===k);if(!list.length)return;
     open(hd('Rename')+'<p class="muted" style="margin:0">Now shown as: <b style="color:var(--ink);overflow-wrap:anywhere">'+esc(list[0].desc)+'</b></p><label class="field">New name<input id="rnName" maxlength="40" placeholder="e.g. Pinduoduo"></label><p class="small muted" style="margin:0">'+(list.length>1?'All '+list.length+' payments like this get':'This payment gets')+' the new name, and so do the same ones in future statements.</p><button class="btn primary" data-act="saveRen" data-x="'+esc(k)+'">Save name</button>')}
@@ -1089,7 +1131,7 @@ function genRec(){const rs=S.rec||[];if(!rs.length&&!S.tx.some(x=>x.rec))return 
   {const ids=new Set(rs.map(r=>r.id));for(const o of S.tx.filter(x=>x.rec&&!ids.has(x.rec.split(':')[0]))){const tw=recTwin({name:o.desc,cat:o.cat,amt:o.amt,k:o.rec},o.date,claimed);if(tw){claimed.add(tw.id);tw.recx=o.rec;S.tx=S.tx.filter(x=>x!==o);gone++;lost=true}}}
   if(lost)relink();if(n||gone)save();return n}
 const relink=()=>{if(window.MDT&&window.MDT.relink)window.MDT.relink()};
-function setRv(k,c){const u=mark();let n=0;if(/^ask:/.test(k)){const x=S.tx.find(z=>z.id===+k.slice(4));if(x){if(x.askOwn&&c!=='moved'){S.noAsk=S.noAsk||{};S.noAsk[nkey(x.orig||x.desc)]=1}x.cat=c;x.uc=1;delete x.ask;delete x.askOwn;delete x.mc2;n=1}save();render();return toast('1 payment set to '+CN[c],u)}const gen=MD.ownOnly(k);for(const x of S.tx)if(x.dir==='out'&&mkey(x.desc)===k&&!x.ask&&!x.askOwn&&!(x.auto||x.trip||(x.cat==='moved'&&'pcat' in x))&&(!(c==='moved'||gen)||x.cat==='other')){x.cat=c;n++}if(!gen)S.rules[k]=c;save();render();toast(n+(n===1?' payment':' payments')+' set to '+CN[c],u)}
+function setRv(k,c){const u=mark();let n=0;if(/^ask:/.test(k)){const x=S.tx.find(z=>z.id===+k.slice(4));if(x){if(x.ask&&c==='moved'){const z=S.tx.find(q=>q.id===x.ask);if(z)z.own=1}if(x.askOwn&&c!=='moved'){S.noAsk=S.noAsk||{};S.noAsk[nkey(x.orig||x.desc)]=1}x.cat=c;x.uc=1;delete x.ask;delete x.askOwn;delete x.mc2;n=1}save();render();return toast('1 payment set to '+CN[c],u)}const gen=MD.ownOnly(k);for(const x of S.tx)if(x.dir==='out'&&mkey(x.desc)===k&&!x.ask&&!x.askOwn&&!(x.auto||x.trip||(x.cat==='moved'&&'pcat' in x))&&(!(c==='moved'||gen)||x.cat==='other')){x.cat=c;n++}if(!gen)S.rules[k]=c;save();render();toast(n+(n===1?' payment':' payments')+' set to '+CN[c],u)}
 function recSheet(){syncCats();const rs=S.rec||[];
   open(hd('Monthly payments')+'<p class="muted" style="margin:0">For fixed payments that repeat every month, like rent, a car loan or insurance. The app adds each one by itself on its day, every month.</p>'+
   (rs.length?'<div>'+rs.map(r=>'<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto auto"><span class="nm">'+esc(r.name)+'<span class="ct small muted">Day '+r.day+' · '+esc(CN[r.cat]||'Other')+' · since '+mLabel(r.from)+(r.next?' · <b>'+RM(r.next.amt)+' from '+mLabel(r.next.from)+'</b>':'')+'</span></span><span>'+RM(r.amt)+'</span><button class="btn ghost" data-act="rmRec" data-x="'+esc(r.id)+'" aria-label="Stop this monthly payment" style="min-height:36px;padding:4px 10px">✕</button></div>').join('')+'<p class="small muted" style="margin:6px 0 0">Total '+RM(rs.reduce((a,r)=>a+r.amt,0))+' a month. Stopping one keeps the months already recorded.</p></div>':'')+
@@ -1132,7 +1174,7 @@ function start(hot){
     $('#lockForm').addEventListener('submit',e=>{e.preventDefault();tryIt($('#lockPw').value)});
     return}
   load(hot);boot2();afterStart()}
-const VER=67;
+const VER=68;
 function checkUpd(){fetch('version.json?_='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j&&j.v>VER){$('#updBar').hidden=false;$('#updBtn').onclick=()=>location.replace(location.pathname+'?v='+j.v)}}).catch(()=>{})}
 checkUpd();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 document.querySelectorAll('details[data-fold]').forEach(d=>{try{d.open=localStorage.getItem('manaduit.fold.'+d.dataset.fold)==='1'}catch(e){}d.addEventListener('toggle',()=>{try{localStorage.setItem('manaduit.fold.'+d.dataset.fold,d.open?'1':'0')}catch(e){}})});
@@ -1154,6 +1196,6 @@ if(H&&H.ready)H.ready(start);else start(H&&H.data||{});
 })();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
-<script src="travel.js?v=67"></script>
+<script src="travel.js?v=68"></script>
 </body>
 </html>
