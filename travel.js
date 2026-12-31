@@ -508,7 +508,7 @@ document.addEventListener('input',e=>{const g=e.target;if(/^x(Amt|Rate|Myr|s_.*)
   else if(g.dataset.ip!==undefined&&rc){rc.items[+g.dataset.ip].p=num(g.value);isum()}
   else if(g.id==='iExtra'&&rc){rc.auto=false;rc.extra=num(g.value)*(/^\s*(rm)?\s*[-\u2212\u2013]/i.test(g.value)?-1:1);isum()}});
 document.addEventListener('toggle',e=>{if(e.target.id==='owesBox')openOwes=e.target.open},true);
-window.MDT={unlink:id=>{for(const t of allTrips())for(const e of t.exp)if(e.txId===id){e.txId=null;if(e.myrTx){e.myr=null;e.myrTx=false}e.nomatch=(e.nomatch||[]).concat(id)}const x=A.S.tx.find(z=>z.id===id);if(x)showRow(x)},relink,show,checkBills,boot,render,amounts,calc,findPairs,receipt,headSum};
+window.MDT={unlink:id=>{for(const t of allTrips())for(const e of t.exp)if(e.txId===id){e.txId=null;if(e.myrTx){e.myr=null;e.myrTx=false}e.nomatch=(e.nomatch||[]).concat(id)}const x=A.S.tx.find(z=>z.id===id);if(x)showRow(x)},relink,show,checkBills,boot,render,amounts,calc,findPairs,receipt,headSum,cur:()=>ed&&ed.cur||''};
 if(!$('#tabTravel').hidden)show('travel');else if($('#tabBills')&&!$('#tabBills').hidden)show('bills');
 addEventListener('hashchange',()=>boot());document.addEventListener('visibilitychange',()=>{if(!document.hidden&&A.ready)boot(true)});
 if(A.ready)boot();

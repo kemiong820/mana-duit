@@ -303,7 +303,7 @@ input.plain{border:1px solid var(--line);background:var(--bg);border-radius:10px
 <div id="tabBills" hidden></div>
 <div id="tabPlans" hidden></div>
 <div class="wrap" style="padding-bottom:110px">
-  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 76</p></div>
+  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 77</p></div>
 </div>
 <div id="setPanel" class="scrim" hidden><div class="sheet">
   <div class="hd"><h2>Settings</h2><button class="x" id="setClose" aria-label="Close">✕</button></div>
@@ -832,7 +832,7 @@ function list0(tx){
 let sticky=false;
 function open(html,mid,must){sticky=!!must;$('#scrim').classList.toggle('mid',!!mid);const hd0=q=>{const e=$('#sheet').querySelector('h2,h3');return e?e.textContent:''},was=!$('#scrim').hidden&&hd0(),st0=$('#sheet').scrollTop;$('#sheet').innerHTML=html;$('#scrim').hidden=false;$('#sheet').scrollTop=was&&was===hd0()?st0:0;if(!(was&&was===hd0()))$('#scrim').scrollTop=0;const f=$('#sheet').querySelector('button,input');if(f)f.focus({preventScroll:true})}
 let dirty=false,closeArm=false,closedAt=0;
-function close(){if(!$('#scrim').hidden){closedAt=Date.now();closeXY=typeof tapXY==='undefined'?[-99,-99]:tapXY}pending=[];dirty=false;closeArm=false;sticky=false;$('#scrim').hidden=true;$('#sheet').innerHTML=''}
+function close(){window._lkW=null;if(!$('#scrim').hidden){closedAt=Date.now();closeXY=typeof tapXY==='undefined'?[-99,-99]:tapXY}pending=[];dirty=false;closeArm=false;sticky=false;$('#scrim').hidden=true;$('#sheet').innerHTML=''}
 function saveFail(){toast.lock=0;toast('Could not save. Phone storage may be full. Free some space, then try again.');toast.lock=Date.now()+4000}
 function toast(msg,undo,label){if(Date.now()<(toast.lock||0))return;const t=$('#toast');t.textContent=msg;if(undo){const u=document.createElement('button');u.textContent=label||'Undo';u.className='undo';u.onclick=()=>{undoLive=false;t.hidden=true;undo()};t.appendChild(u);undoLive=false;setTimeout(()=>{undoLive=label?false:!t.hidden},50)}else undoLive=false;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,undo?7000:3200)}
 function mark(){const snap=JSON.stringify(S);return()=>{S=JSON.parse(snap);close();$('#setPanel').hidden=true;save();if(view.month&&!S.tx.some(t=>t.date.slice(0,7)===view.month))view.month=null;render();let tb='spend';try{tb=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}if(tb!=='spend'&&window.MDT)window.MDT.show(tb);if(tb==='plans'&&window.MDP)window.MDP.render();toast('Put back')}}
@@ -1038,14 +1038,16 @@ function editSheet(id){
 function iconsSheet(){open(hd('Category pictures')+'<p class="muted" style="margin:0">Tap a category to choose its picture.</p>'+CATS.filter(([c])=>!EXCL[c]).map(([c,n])=>'<button class="btn" data-act="iconFor" data-x="'+esc(c)+'" style="text-align:left;justify-content:flex-start"><span aria-hidden="true" style="font-size:20px;margin-right:10px">'+((S.icons||{})[c]||CI0[c]||'🏷️')+'</span>'+esc(n)+'</button>').join(''))}
 function csv(){const q=s=>'"'+String(s).replace(/^([=+\-@])/,"'$1").replace(/"/g,'""')+'"';return'Date\tDescription\tAmount\tDirection\tCategory\tSource\n'+S.tx.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date,q(t.desc),t.amt.toFixed(2),t.dir,q(CN[t.cat]||t.cat),q(t.src)].join('\t')).join('\n')}
 
+// the currency of the expense being typed: its own box, or on the By item screen the expense behind it
+const xcur=()=>$('#xCur')?$('#xCur').value:window.MDT&&MDT.cur?MDT.cur():'';
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.closest('#sheet,#setPanel'))return;const a=b.dataset.act||b.dataset.t||b.dataset.p||'';
-  // these buttons also store what is in an amount box: categories, claim, direction and rename on the edit sheet, By item and Add a name on a bill
-  if(!(b.classList.contains('primary')||b.dataset.setcat||b.dataset.ren!==undefined||/^(save|iuse|manual$|claim$|flipDir$|newcat$|items$|xaddp$)/.test(a)))return;if(/^(close|icons|bioOn|bioOff|pwSave|restore|import$|pick$)/.test(a))return;
+  // these buttons also store what is in an amount box: categories, claim, direction and rename on the edit sheet, By item and Add a name on a bill, and the By item buttons that redraw the price boxes
+  if(!(b.classList.contains('primary')||b.dataset.setcat||b.dataset.ren!==undefined||/^(save|iuse|manual$|claim$|flipDir$|newcat$|items$|xaddp$|iadd$|iaddp$|inone$|ievery$)/.test(a)))return;if(/^(close|icons|bioOn|bioOff|pwSave|restore|import$|pick$)/.test(a))return;
   for(const el of b.closest('#sheet,#setPanel').querySelectorAll('input[inputmode=decimal],input[inputmode=numeric]')){if(el.type==='password'||el.offsetParent===null)continue;const v=el.value.trim().replace(/^rm\s*/i,'');
     const neg=el.id==='iExtra'?v.replace(/^[-\u2212\u2013]\s*/,''):v,q=neg.replace(/\s/g,'');let m='';
     if(/[a-z%]/i.test(neg))m='Use numbers only in the amount, for example 5000 and not 5k or 6%.';else if(/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(neg))m='Type the amount like 1234.50, with a dot before the sen.';else if(/[^\d.,\s]/.test(neg))m='Use numbers only in the amount. A minus or plus sign does not work here.';
     else if((q.match(/\./g)||[]).length>1)m='Type the amount without dots between the thousands, for example 1500000.';
-    else if(/^(xAmt|pAmt)$/.test(el.id)&&/^(IDR|VND|JPY|KRW)$/.test(($('#xCur')||{}).value||'')&&/^\d{1,3}\.\d{3}$/.test(q))m='In '+$('#xCur').value+', type '+q.replace('.','')+' without the dot. A dot is read as a decimal point.';
+    else if(/^(xAmt|ip\d+|iExtra|xs_.+)$/.test(el.id)&&/^(IDR|VND|JPY|KRW)$/.test(xcur())&&/^\d{1,3}\.\d{3}$/.test(q))m='In '+xcur()+', type '+q.replace('.','')+' without the dot. A dot is read as a decimal point.';
     else if(q&&!/^\d*[.,]\d{0,2}$|^\d*\.?\d*$|^0,\d+$|^\d+(,\d{3})+(\.\d*)?$|^\d{1,3}(,\d{2,3})*,\d{3}(\.\d*)?$/.test(q))m='The app cannot tell which amount that is. Type it like 1234.50.';
     if(m){e.stopImmediatePropagation();e.preventDefault();const dt=el.closest('details:not([open])');if(dt)dt.open=true;el.focus();toast(m);return}
     // the screens read plain numbers: 12,50 and RM 12,50 become 12.50
@@ -1150,7 +1152,8 @@ document.addEventListener('click',e=>{
   else if(a==='upload')uploadSheet();
   else if(a==='close'){if(b.classList.contains('x')&&dirty&&!closeArm){closeArm=true;return toast('Tap ✕ again to throw away what you typed.')}close()}
   else if(a==='pick')$('#file').click();
-  else if(a==='import'){{const lk=pending.filter(p=>p.locked).length,sg=pending.length+':'+lk;if(lk&&window._lkW!==sg){window._lkW=sg;return toast(lk+(lk>1?' files are':' file is')+' still locked and will not be added. Type the password above, or tap Add again to leave '+(lk>1?'them':'it')+' out.')}window._lkW=null}{const bad=pending.findIndex(p=>p.rows&&p.rows.length&&!(p.src||'').trim());if(bad>=0){const el=document.querySelector('[data-srcname="'+bad+'"]');if(el){el.focus();el.scrollIntoView({block:'center'})}return toast('Say which card or wallet this is from.')}}{const q=pending.find(p=>{if(!p.rows||!p.rows.length||p.askedSame)return false;const sm=sameSrc(p.rows);if(sm&&sameSrc.loose&&canonSrc(p.src)!==sm){p.askedSame=1;p.note='Some of these payments are already in the app under “'+sm+'”. If this is the same account, change the name to “'+sm+'” so they are not counted twice. If it is a different account, tap Add again.';return true}return false});if(q){pendHtml();return toast('Check the name first: some of these are already in the app.')}}let n=0,f=0;lastAdded=[];const allAdded=[];for(const p of pending)if(p.rows&&p.rows.length){if(p.guess&&p.guess!=='My statement'&&p.src){S.srcAlias=S.srcAlias||{};if(p.src!==p.guess)S.srcAlias[p.guess]=p.src;else delete S.srcAlias[p.guess]}{let sm=sameSrc(p.rows);const lz=sameSrc.loose,la=sameSrc.all;if(lz&&p.src&&canonSrc(p.src)!==sm)sm='';const fs=sm||p.src||'My statement';looseAdd=!!(sm&&(lz||la));applyPref(p,fs);if(p.swapped){const o=p.rows.filter(r=>r.sg&&r.dir==='out'),mn=o.filter(r=>r.sg==='-').length;if(o.length){S.flip=S.flip||{};S.flip[fs.toLowerCase()]=mn>o.length/2?'-':'+'}}n+=addTx(p.rows,fs);looseAdd=false}allAdded.push(...lastAdded);f++}lastAdded=allAdded;
+  else if(a==='import'){{const pwi=pending.findIndex((p,i)=>p.locked&&$('#pw'+i)&&$('#pw'+i).value);if(pwi>=0){const ub=document.querySelector('[data-unlock="'+pwi+'"]');if(ub){ub.click();return toast('Opening the locked file with your password. Tap Add again when its payments show.')}}
+    const lk=pending.filter(p=>p.locked).length,sg=pending.length+':'+lk;if(lk&&window._lkW!==sg){window._lkW=sg;return toast(lk+(lk>1?' files are':' file is')+' still locked and will not be added. Type the password above and tap Unlock, or tap Add again to leave '+(lk>1?'them':'it')+' out.')}}{const bad=pending.findIndex(p=>p.rows&&p.rows.length&&!(p.src||'').trim());if(bad>=0){const el=document.querySelector('[data-srcname="'+bad+'"]');if(el){el.focus();el.scrollIntoView({block:'center'})}return toast('Say which card or wallet this is from.')}}{const q=pending.find(p=>{if(!p.rows||!p.rows.length||p.askedSame)return false;const sm=sameSrc(p.rows);if(sm&&sameSrc.loose&&canonSrc(p.src)!==sm){p.askedSame=1;p.note='Some of these payments are already in the app under “'+sm+'”. If this is the same account, change the name to “'+sm+'” so they are not counted twice. If it is a different account, tap Add again.';return true}return false});if(q){pendHtml();return toast('Check the name first: some of these are already in the app.')}}let n=0,f=0;lastAdded=[];const allAdded=[];for(const p of pending)if(p.rows&&p.rows.length){if(p.guess&&p.guess!=='My statement'&&p.src){S.srcAlias=S.srcAlias||{};if(p.src!==p.guess)S.srcAlias[p.guess]=p.src;else delete S.srcAlias[p.guess]}{let sm=sameSrc(p.rows);const lz=sameSrc.loose,la=sameSrc.all;if(lz&&p.src&&canonSrc(p.src)!==sm)sm='';const fs=sm||p.src||'My statement';looseAdd=!!(sm&&(lz||la));applyPref(p,fs);if(p.swapped){const o=p.rows.filter(r=>r.sg&&r.dir==='out'),mn=o.filter(r=>r.sg==='-').length;if(o.length){S.flip=S.flip||{};S.flip[fs.toLowerCase()]=mn>o.length/2?'-':'+'}}n+=addTx(p.rows,fs);looseAdd=false}allAdded.push(...lastAdded);f++}lastAdded=allAdded;
     let tot=0;for(const p of pending)if(p.rows)tot+=p.rows.length;save();close();showAdded();render();{const d=bkDays();let nag=0;try{nag=+localStorage.getItem('manaduit.nag')||0}catch(e){}const stale=n&&(d===null||d>14)&&Date.now()-nag>6048e5;if(stale)try{localStorage.setItem('manaduit.nag',Date.now())}catch(e){}toast(addedMsg(n,tot-n)+(stale?'. No recent backup.':''),stale?()=>document.querySelector('#setPanel [data-act=backup]').click():null,'Back up now')}setTimeout(cashAsk,250);if(window.MDT)setTimeout(window.MDT.checkBills,600);scrollTo({top:0,behavior:'smooth'})}
   else if(a==='paste'){const miss=[],rows=MD.parseLines($('#pasteTxt').value.split(/\r?\n/),{today,loose:true,miss}),missMsg=miss.length?'. Could not read '+miss.length+(miss.length===1?' line':' lines')+': “'+miss[0].slice(0,40)+'”':'';
     if(!rows.length)return toast('Each line needs a date and an amount, like 24/12 KFC 24.50');void missMsg;
@@ -1246,7 +1249,7 @@ function start(hot){
     $('#lockForm').addEventListener('submit',e=>{e.preventDefault();tryIt($('#lockPw').value)});
     return}
   load(hot);boot2();afterStart()}
-const VER=76;
+const VER=77;
 function checkUpd(){fetch('version.json?_='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j&&j.v>VER){$('#updBar').hidden=false;$('#updBtn').onclick=()=>location.replace(location.pathname+'?v='+j.v)}}).catch(()=>{})}
 checkUpd();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 document.querySelectorAll('details[data-fold]').forEach(d=>{try{d.open=localStorage.getItem('manaduit.fold.'+d.dataset.fold)==='1'}catch(e){}d.addEventListener('toggle',()=>{try{localStorage.setItem('manaduit.fold.'+d.dataset.fold,d.open?'1':'0')}catch(e){}})});
@@ -1268,7 +1271,7 @@ if(H&&H.ready)H.ready(start);else start(H&&H.data||{});
 })();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
-<script src="travel.js?v=76"></script>
-<script src="plans.js?v=76"></script>
+<script src="travel.js?v=77"></script>
+<script src="plans.js?v=77"></script>
 </body>
 </html>
