@@ -183,7 +183,7 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
 
 <style>
 .crow{display:block;width:100%;background:none;border:0;padding:8px 0;text-align:left;border-radius:8px}
-.crow .hd{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.crow .hd{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.crow .hd>span:last-child{white-space:nowrap}
 .crow .nm{font-weight:600}
 .crow .pc{color:var(--muted);font-size:13px;margin-left:6px;font-weight:400}
 .crow .tr{height:8px;background:var(--track);border-radius:4px;margin-top:6px;overflow:hidden}
@@ -303,7 +303,7 @@ input.plain{border:1px solid var(--line);background:var(--bg);border-radius:10px
 <div id="tabBills" hidden></div>
 <div id="tabPlans" hidden></div>
 <div class="wrap" style="padding-bottom:110px">
-  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 73</p></div>
+  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 74</p></div>
 </div>
 <div id="setPanel" class="scrim" hidden><div class="sheet">
   <div class="hd"><h2>Settings</h2><button class="x" id="setClose" aria-label="Close">✕</button></div>
@@ -700,7 +700,9 @@ function render0(){
   }else bb.innerHTML=all?'':'<button class="linkbtn" data-act="budget">Set a monthly budget</button>';
   {const rb=$('#ringBox');if(S.budget&&!all&&S.budget>0){const p=Math.max(0,total/S.budget),C=2*Math.PI*36;rb.innerHTML='<div class="ring" role="img" aria-label="'+Math.round(p*100)+' percent of your budget used"><svg viewBox="0 0 84 84" width="84" height="84"><circle cx="42" cy="42" r="36" fill="none" stroke="#ffffff1f" stroke-width="9"/><circle cx="42" cy="42" r="36" fill="none" stroke="'+(p>1?'#F08A73':'var(--pop)')+'" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+(Math.min(1,p)*C).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 42 42)"/></svg><div>'+Math.round(p*100)+'%<span>of budget</span></div></div>'}else rb.innerHTML='';
    const io=$('#ioBox'),ownIn=new Set(S.tx.filter(t=>t.mv||t.ask).map(t=>t.mv||t.ask)),inc=all?0:tx.filter(t=>t.dir==='in'&&t.cat==='in'&&!t.own&&!ownIn.has(t.id)).reduce((s,t)=>s+t.amt,0);
-   io.innerHTML=inc>0?'<div class="io"><div><span>Money in</span><b>'+RM(inc)+'</b></div><div><span>Money out</span><b>'+RM(total)+'</b></div><div class="'+(inc-total>=0?'lo':'sh')+'"><span>'+(inc-total>=0?'Left over':'Short by')+'</span><b>'+RM(Math.abs(inc-total))+'</b></div></div>':'';}
+   let adj=0;if(!all)for(const t of tx){if(t.dir!=='out')continue;if(t.claim==='done'&&!EXCL[t.cat])adj+=t.amt;else if(t.cat==='moved'&&(t.bill||t.tripx)&&('pcat' in t)){const sh=S.tx.filter(z=>(t.bill&&z.auto&&z.bill===t.bill)||(t.tripx&&z.trip&&z.exp===t.tripx)).reduce((q,z)=>q+z.amt,0);adj+=Math.max(0,t.amt-sh)}}
+   adj=Math.round(adj*100)/100;const lo=inc-total-adj;
+   io.innerHTML=inc>0?'<div class="io"><div><span>Money in</span><b>'+RM(inc)+'</b></div><div><span>Money out</span><b>'+RM(total+adj)+'</b></div><div class="'+(lo>=0?'lo':'sh')+'"><span>'+(lo>=0?'Left over':'Short by')+'</span><b>'+RM(Math.abs(lo))+'</b></div></div>'+(adj>0?'<p class="small" style="margin:6px 0 0;color:var(--hero-muted)">Money out includes '+RM(adj)+' you paid for other people or claimed back. It is not part of your own spending above.</p>':''):'';}
   // sources
   let bySrc=group(sp,t=>t.src);
   if(bySrc.length>6){const rest=bySrc.slice(5);bySrc=bySrc.slice(0,5);bySrc.push(['Other sources',rest.reduce((s,r)=>s+r[1],0)])}
@@ -717,7 +719,7 @@ function render0(){
   {const mc=$('#mmCard'),six=ms.slice(Math.max(0,ms.indexOf(view.month)-5),ms.indexOf(view.month)+1);
    if(!all&&six.length>=2){const vals=six.map(m=>Math.max(0,sum(S.tx.filter(t=>t.date.startsWith(m)&&counted(t))))),mx=Math.max(1,...vals),kf=v=>v>=10000?Math.round(v/1000)+'k':v>=1000?(v/1000).toFixed(1)+'k':String(Math.round(v)),pv=vals[vals.length-2],cv=vals[vals.length-1],part=view.month===today.slice(0,7);
      mc.hidden=false;$('#mmSub').innerHTML=part?'This month is not finished yet.':pv>0?'<b>'+RM(Math.abs(cv-pv))+(cv>=pv?' more':' less')+'</b> than '+MN[+six[six.length-2].slice(5)-1]:'';
-     $('#mmBars').innerHTML=six.map((m,j)=>'<button'+(m===view.month?' class="on"':'')+' data-mm="'+m+'" aria-label="'+mLabel(m)+', '+RM(vals[j])+'"><b>'+kf(vals[j])+'</b><i style="height:'+Math.max(3,vals[j]/mx*72).toFixed(0)+'px"></i>'+MN[+m.slice(5)-1].slice(0,3)+'</button>').join('')}
+     $('#mmBars').innerHTML=six.map((m,j)=>'<button'+(m===view.month?' class="on"':'')+' data-mm="'+m+'" aria-label="'+mLabel(m)+', '+RM(vals[j])+'"><b>'+(MASK?'•••':kf(vals[j]))+'</b><i style="height:'+Math.max(3,vals[j]/mx*72).toFixed(0)+'px"></i>'+MN[+m.slice(5)-1].slice(0,3)+'</button>').join('')}
    else mc.hidden=true}
   // categories
   const byCat=group(sp,t=>t.cat),top=byCat.length?byCat[0][1]:1;
@@ -830,7 +832,7 @@ let dirty=false,closeArm=false,closedAt=0;
 function close(){if(!$('#scrim').hidden){closedAt=Date.now();closeXY=typeof tapXY==='undefined'?[-99,-99]:tapXY}pending=[];dirty=false;closeArm=false;sticky=false;$('#scrim').hidden=true;$('#sheet').innerHTML=''}
 function saveFail(){toast.lock=0;toast('Could not save. Phone storage may be full. Free some space, then try again.');toast.lock=Date.now()+4000}
 function toast(msg,undo,label){if(Date.now()<(toast.lock||0))return;const t=$('#toast');t.textContent=msg;if(undo){const u=document.createElement('button');u.textContent=label||'Undo';u.className='undo';u.onclick=()=>{undoLive=false;t.hidden=true;undo()};t.appendChild(u);undoLive=false;setTimeout(()=>{undoLive=label?false:!t.hidden},50)}else undoLive=false;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,undo?7000:3200)}
-function mark(){const snap=JSON.stringify(S);return()=>{S=JSON.parse(snap);close();$('#setPanel').hidden=true;save();if(view.month&&!S.tx.some(t=>t.date.slice(0,7)===view.month))view.month=null;render();let tb='spend';try{tb=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}if(tb!=='spend'&&window.MDT)window.MDT.show(tb);toast('Put back')}}
+function mark(){const snap=JSON.stringify(S);return()=>{S=JSON.parse(snap);close();$('#setPanel').hidden=true;save();if(view.month&&!S.tx.some(t=>t.date.slice(0,7)===view.month))view.month=null;render();let tb='spend';try{tb=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}if(tb!=='spend'&&tb!=='plans'&&window.MDT)window.MDT.show(tb);if(window.MDP)window.MDP.render();toast('Put back')}}
 const hd=t=>'<div class="hd"><h2>'+t+'</h2><button class="x" data-act="close" aria-label="Close">✕</button></div>';
 
 const lastSrc=k=>{try{return localStorage.getItem('manaduit.src.'+k)||''}catch(e){return''}},setSrc=(k,v)=>{try{localStorage.setItem('manaduit.src.'+k,v)}catch(e){}};
@@ -1229,7 +1231,7 @@ function start(hot){
     $('#lockForm').addEventListener('submit',e=>{e.preventDefault();tryIt($('#lockPw').value)});
     return}
   load(hot);boot2();afterStart()}
-const VER=73;
+const VER=74;
 function checkUpd(){fetch('version.json?_='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j&&j.v>VER){$('#updBar').hidden=false;$('#updBtn').onclick=()=>location.replace(location.pathname+'?v='+j.v)}}).catch(()=>{})}
 checkUpd();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 document.querySelectorAll('details[data-fold]').forEach(d=>{try{d.open=localStorage.getItem('manaduit.fold.'+d.dataset.fold)==='1'}catch(e){}d.addEventListener('toggle',()=>{try{localStorage.setItem('manaduit.fold.'+d.dataset.fold,d.open?'1':'0')}catch(e){}})});
@@ -1251,7 +1253,7 @@ if(H&&H.ready)H.ready(start);else start(H&&H.data||{});
 })();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
-<script src="travel.js?v=73"></script>
-<script src="plans.js?v=73"></script>
+<script src="travel.js?v=74"></script>
+<script src="plans.js?v=74"></script>
 </body>
 </html>

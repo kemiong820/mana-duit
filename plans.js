@@ -14,18 +14,19 @@ const bar=(p,c)=>'<div class="pbar"><i style="width:'+Math.max(0,Math.min(100,p)
 let ed=null;
 
 /* instalments: i = {id,name,monthly,months,first:'YYYY-MM',pday} */
-function instState(i){const t=A.today,tm=dnum(t),td=+t.slice(8),last=td>=i.pday?tm:tm-1,f=dnum(i.first+'-01');
+const dim=()=>new Date(+A.today.slice(0,4),+A.today.slice(5,7),0).getDate();
+function instState(i){const t=A.today,tm=dnum(t),td=+t.slice(8),last=td>=Math.min(i.pday,dim())?tm:tm-1,f=dnum(i.first+'-01');
   const paid=Math.max(0,Math.min(i.months,last-f+1)),left=i.months-paid;
-  return{paid,left,leftAmt:r2(left*i.monthly),total:r2(i.months*i.monthly),end:f+i.months-1,due:left>0&&f<=tm&&tm<=f+i.months-1,next:left>0?Math.max(f,last+1):null}}
+  return{paid,left,leftAmt:r2(left*i.monthly),total:r2(i.months*i.monthly),end:f+i.months-1,due:f<=tm&&tm<=f+i.months-1,next:left>0?Math.max(f,last+1):null}}
 const goalLeft=g=>Math.max(0,r2(g.target-g.saved));
 const iouLeft=o=>Math.max(0,r2(o.amt-(o.back||[]).reduce((a,b)=>a+b.a,0)));
-const claims=()=>S().tx.filter(t=>t.claim&&t.dir==='out');
+const claims=()=>S().tx.filter(t=>t.claim&&t.dir==='out'&&t.cat!=='moved'&&t.cat!=='in');
 
 function render(){return A.masked(render0)}
 function render0(){const host=$('#tabPlans');if(!host)return;
   const goals=L('goals'),inst=L('inst'),iou=L('iou'),cl=claims(),clOpen=cl.filter(t=>t.claim==='open'),clDone=cl.filter(t=>t.claim==='done');
   const saved=goals.reduce((a,g)=>a+g.saved,0),IS=inst.map(i=>({i,s:instState(i)})),live=IS.filter(z=>z.s.left>0),over=IS.filter(z=>z.s.left<=0);
-  const monthDue=live.filter(z=>z.s.due).reduce((a,z)=>a+z.i.monthly,0),instLeft=live.reduce((a,z)=>a+z.s.leftAmt,0);
+  const monthDue=IS.filter(z=>z.s.due).reduce((a,z)=>a+z.i.monthly,0),instLeft=live.reduce((a,z)=>a+z.s.leftAmt,0);
   const lentOpen=iou.filter(o=>o.dir==='lent'&&iouLeft(o)>0.004),borOpen=iou.filter(o=>o.dir==='bor'&&iouLeft(o)>0.004),iouDone=iou.filter(o=>iouLeft(o)<=0.004);
   const lent=lentOpen.reduce((a,o)=>a+iouLeft(o),0),bor=borOpen.reduce((a,o)=>a+iouLeft(o),0),clSum=clOpen.reduce((a,t)=>a+t.amt,0);
   const empty=!goals.length&&!inst.length&&!iou.length&&!cl.length;
@@ -57,7 +58,7 @@ function moneySheet(id,take){const g=L('goals').find(z=>z.id===id);if(!g)return;
 function instSheet(id){const i=id?L('inst').find(z=>z.id===id):null,s=i?instState(i):null;ed={id:i?i.id:null};
   A.open(A.hd(i?'Edit instalment':'New instalment')+'<label class="field">What is it for?<input id="nName" maxlength="40" placeholder="e.g. iPhone, car loan" value="'+esc(i?i.name:'')+'"></label>'+
   '<div class="row2"><label class="field">Each month (RM)<input id="nMonthly" inputmode="decimal" placeholder="0" value="'+(i?i.monthly:'')+'"></label><label class="field">How many months<input id="nMonths" inputmode="numeric" placeholder="e.g. 24" value="'+(i?i.months:'')+'"></label></div>'+
-  '<div class="row2"><label class="field">Payments made so far<input id="nPaid" inputmode="numeric" placeholder="0" value="'+(s?s.paid:'')+'"></label><label class="field">Day of the month<input id="nDay" inputmode="numeric" placeholder="1 to 28" value="'+(i?i.pday:'')+'"></label></div>'+
+  '<div class="row2"><label class="field">Payments made so far<input id="nPaid" inputmode="numeric" placeholder="0" value="'+(s?s.paid:'')+'"></label><label class="field">Day of the month<input id="nDay" inputmode="numeric" placeholder="1 to 31" value="'+(i?i.pday:'')+'"></label></div>'+
   '<p id="nSum" class="small muted" style="margin:0;min-height:19px"></p><p class="small muted" style="margin:0">The count moves up by itself each month. It is not added to Spending, because your statement already shows each payment.</p>'+
   '<button class="btn primary" data-p="saveinst">'+(i?'Save changes':'Add instalment')+'</button>'+(i?'<button class="btn" data-p="delinst" style="color:var(--warn)">Delete this instalment</button>':''));instSum()}
 function instSum(){const el=$('#nSum');if(!el)return;const m=num($('#nMonthly').value),n=Math.floor(num($('#nMonths').value)),k=Math.min(n,Math.floor(num($('#nPaid').value)));
@@ -73,7 +74,8 @@ function backSheet(id){const o=L('iou').find(z=>z.id===id);if(!o)return;ed={id};
   A.open(A.hd(o.dir==='lent'?esc(o.name)+' paid you back':'You paid '+esc(o.name)+' back')+'<p class="muted" style="margin:0">'+RM(left)+' still open.</p><label class="field">How much? (RM)<input id="oBack" inputmode="decimal" value="'+left+'"></label><button class="btn primary" data-p="saveback">Save</button>',true)}
 
 function done(msg,u){A.save();A.close();render();if(msg)A.toast(msg,u)}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const a=b.dataset.p,x=b.dataset.x;
+const bad=()=>{for(const id of['gTarget','gSaved','gAmt','nMonthly','nMonths','nPaid','nDay','oAmt','oBack']){const el=$('#'+id);if(el&&/[a-z]/i.test(el.value.replace(/^\s*rm\s*/i,''))){el.focus();A.toast('Use numbers only there, for example 5000 and not 5k.');return true}}return false};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const a=b.dataset.p,x=b.dataset.x;if(/^save/.test(a)&&bad())return;
   if(a==='add'||a==='newgoal')return a==='add'?addSheet():goalSheet();
   if(a==='newinst')return instSheet();if(a==='newiou')return iouSheet();
   if(a==='goal')return goalSheet(x);if(a==='inst')return instSheet(x);if(a==='iou')return iouSheet(x);
@@ -89,8 +91,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b
     return done(ed.take?RM(v)+' taken out':was&&goalLeft(g)<=0?'Goal reached. Well done!':RM(v)+' added. '+RM(goalLeft(g))+' to go',u)}
   if(a==='saveinst'){const name=$('#nName').value.trim().slice(0,40),monthly=r2(num($('#nMonthly').value)),months=Math.floor(num($('#nMonths').value)),k=Math.floor(num($('#nPaid').value)),pd=$('#nDay').value.trim()?Math.floor(num($('#nDay').value)):1;
     if(!name)return A.toast('Type what the instalment is for.');if(!(monthly>0))return A.toast('Type the amount you pay each month.');if(!(months>=1&&months<=600))return A.toast('Type how many months, from 1 to 600.');
-    if(k>months)return A.toast('Payments made cannot be more than '+months+'.');if(!(pd>=1&&pd<=28))return A.toast('Day of the month must be from 1 to 28.');
-    const tm=dnum(A.today),last=+A.today.slice(8)>=pd?tm:tm-1,f=k>=1?last-(k-1):last+1,first=Math.floor(f/12)+'-'+String(f%12+1).padStart(2,'0');
+    if(k>months)return A.toast('Payments made cannot be more than '+months+'.');if(!(pd>=1&&pd<=31))return A.toast('Day of the month must be from 1 to 31.');
+    const tm=dnum(A.today),last=+A.today.slice(8)>=Math.min(pd,dim())?tm:tm-1,f=k>=1?last-(k-1):last+1,first=Math.floor(f/12)+'-'+String(f%12+1).padStart(2,'0');
     const is=L('inst'),i=is.find(z=>z.id===ed.id);if(i)Object.assign(i,{name,monthly,months,first,pday:pd});else is.push({id:uid(),name,monthly,months,first,pday:pd});return done(i?'Instalment updated':'Instalment added')}
   if(a==='delinst'){const u=A.mark();S().inst=L('inst').filter(z=>z.id!==ed.id);return done('Instalment deleted',u)}
   if(a==='saveiou'){const name=$('#oName').value.trim().slice(0,40),amt=r2(num($('#oAmt').value)),date=$('#oDate').value||A.today,note=$('#oNote').value.trim().slice(0,60);

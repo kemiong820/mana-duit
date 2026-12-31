@@ -39,7 +39,7 @@ function pushShare(t,quiet,noRender){const S=A.S;if(S.sample){S.tx=[];S.sample=f
   for(const x of S.tx)if(x.tripx&&!allTrips().some(z=>z.exp.some(e=>e.id===x.tripx&&e.txId===x.id)))showRow(x);
   for(const e of t.exp){const p=r2(parts(t,e).me||0);
     if(e.txId){const x=S.tx.find(z=>z.id===e.txId);if(x)hideRow(x,e);else e.txId=null}
-    if(p<0.005)continue;const o=old.get(e.id);S.tx.push({id:S.seq++,date:e.date,desc:e.desc+' (my share)',amt:p,dir:'out',src:'Trip: '+t.name,cat:o&&o.ucat?o.cat:SMAP[e.cat]||'other',ucat:!!(o&&o.ucat),trip:t.id,exp:e.id});n++;sum+=p}
+    if(p<0.005)continue;const o=old.get(e.id);S.tx.push({id:S.seq++,date:e.date,desc:e.desc+' (my share)',amt:p,dir:'out',src:'Trip: '+t.name,cat:o&&o.ucat?o.cat:SMAP[e.cat]||'other',ucat:!!(o&&o.ucat),trip:t.id,exp:e.id});if(o&&o.claim)S.tx[S.tx.length-1].claim=o.claim;n++;sum+=p}
   t.pushed=A.today;if(!noRender){A.save();render()}if(!quiet)A.toast(n+(n===1?' item, ':' items, ')+RM(sum)+', added to Spending')}
 /* After transactions are removed in Spending: drop dead links and put bill shares back. */
 function relink(){const S=A.S,live=new Set(S.tx.map(x=>x.id));
@@ -99,7 +99,7 @@ function render0(){
 /* Everyday split bills */
 function syncBill(t,e){const S=A.S,o=S.tx.find(z=>z.bill===e.id&&z.auto);S.tx=S.tx.filter(z=>!(z.bill===e.id&&z.auto));if(e.use==='full')return;
   const my=r2(parts(t,e).me||0);if(my<0.005)return;if(S.sample){S.tx=[];S.sample=false}
-  S.tx.push({id:S.seq++,date:(S.tx.find(z=>z.id===e.txId)||e).date,desc:e.desc+' (my share)',amt:my,dir:'out',src:'Split bill',cat:o&&o.ucat?o.cat:SMAP[e.cat]||'food',ucat:!!(o&&o.ucat),bill:e.id,auto:true})}
+  S.tx.push({id:S.seq++,date:(S.tx.find(z=>z.id===e.txId)||e).date,desc:e.desc+' (my share)',amt:my,dir:'out',src:'Split bill',cat:o&&o.ucat?o.cat:SMAP[e.cat]||'food',ucat:!!(o&&o.ucat),bill:e.id,auto:true});if(o&&o.claim)S.tx[S.tx.length-1].claim=o.claim}
 function unsyncBill(e){const S=A.S;S.tx=S.tx.filter(z=>!(z.bill===e.id&&z.auto));for(const z of S.tx)if(z.bill===e.id)showRow(z)}
 let bq=[];
 function checkBills(tries){const t=billsTrip(),S=A.S;if(S.sample)return;
@@ -217,7 +217,7 @@ function headSum(){const bx=$('#xHeadBox');if(!bx)return;const nm=namesOn();bx.h
   const n=ed.heads||1,a=num($('#xAmt').value),el=$('#xHeadSum');$('#xHeads').textContent=n;if(!el)return;
   if(n<2){el.textContent='Only you. Tap + for each person who shared the bill.';return}if(!a){el.textContent=n+' people. Type the amount to see each share.';return}
   const cur=$('#xCur').value,mine=ed.shares?Math.min(a,num((($('#xs_me')||{}).value)||ed.shares.me)):r2(a/n);
-  el.innerHTML=(ed.shares?'':'Each pays <b style="color:var(--ink)">'+esc(fx(r2(a/n),cur))+'</b> · ')+'Your share <b style="color:var(--ink)">'+esc(fx(mine,cur))+'</b> · the '+(n-1)+(n>2?' others owe':' other owes')+' you <b style="color:var(--ink)">'+esc(fx(r2(a-mine),cur))+'</b>'}
+  el.innerHTML=(ed.shares?'':'Each pays <b style="color:var(--ink)">'+esc(fx(r2(a/n),cur))+'</b> · ')+'Your share <b style="color:var(--ink)">'+esc(fx(mine,cur))+'</b> · the '+(n>2?(n-1)+' others owe':'other person owes')+' you <b style="color:var(--ink)">'+esc(fx(r2(a-mine),cur))+'</b>'}
 function keepShares(){if(!ed.shares)return;document.querySelectorAll('[data-xs]').forEach(z=>ed.shares[z.dataset.xs]=z.value)}
 function sharesUI(){const box=$('#xShares');if(!box)return;const t=trip();
   if(!ed.shares){box.innerHTML='';return}
@@ -420,8 +420,8 @@ document.addEventListener('click',e=>{
     for(const n of ns){if(/^(me|i|myself)$/i.test(n)){sel.push('me');continue}let pp=t.people.find(q=>q.name.toLowerCase()===n.toLowerCase());if(!pp){pp={id:uid(),name:n.slice(0,30)};t.people.push(pp)}sel.push(pp.id)}ed.split=[...new Set(sel)];A.save();expSheet(null,true)}
   else if(a==='bpaid'){const[eid,pid]=x.split('|'),e=t.exp.find(z=>z.id===eid);if(!e)return;e.paid=e.paid||{};if(e.paid[pid])delete e.paid[pid];else e.paid[pid]=A.today;done()}
   else if(a==='bpaidall'){const u=A.mark();for(const e of t.exp){const pt=parts(t,e);if(pt[x]>0.004){e.paid=e.paid||{};e.paid[x]=e.paid[x]||A.today}}done();A.toast('Marked as paid',u)}
-  else if(a==='bremind'){const ls=[];let sum=0;for(const e of t.exp.slice().sort((p,q)=>p.date.localeCompare(q.date))){const pt=parts(t,e);if(pt[x]>0.004&&!(e.paid&&e.paid[x])){ls.push('- '+e.desc+' ('+day(e.date)+'): '+RM(pt[x]));sum+=pt[x]}}
-    navigator.clipboard.writeText('Hi '+(x==='~'?'all':nameOf(t,x))+', a quick reminder for '+RM(sum)+':\n'+ls.join('\n')+'\nThanks!').then(()=>A.toast('Reminder copied. Paste it into WhatsApp.'),()=>A.toast('Copying was blocked by the browser.'))}
+  else if(a==='bremind'){const ls=[];let sum=0;for(const e of t.exp.slice().sort((p,q)=>p.date.localeCompare(q.date))){const pt=parts(t,e);if(pt[x]>0.004&&!(e.paid&&e.paid[x])){ls.push('- '+e.desc+' ('+day(e.date)+'): '+(x==='~'&&e.mine==null&&e.heads>2?RM(pt[x]/(e.heads-1))+' each, '+RM(pt[x])+' in total':RM(pt[x])));sum+=pt[x]}}
+    navigator.clipboard.writeText('Hi '+(x==='~'?'all':nameOf(t,x))+', a quick reminder for '+(x==='~'?'these bills':RM(sum))+':\n'+ls.join('\n')+'\nThanks!').then(()=>A.toast('Reminder copied. Paste it into WhatsApp.'),()=>A.toast('Copying was blocked by the browser.'))}
   else if(a==='bcopy'){const e=t.exp.find(z=>z.id===x),pt=parts(t,e);navigator.clipboard.writeText(e.desc+' ('+day(e.date)+'), total '+RM(val(e))+'\n'+Object.keys(pt).filter(i=>i!=='me'&&pt[i]>0.004).map(i=>(i==='~'?(e.mine==null?'Split between '+e.heads+' people, '+RM(val(e)/e.heads)+' each':'To pay me back')+' · '+(e.heads-1)+(e.heads>2?' others':' other'):nameOf(t,i))+': '+RM(pt[i])+(e.paid&&e.paid[i]?' (paid)':'')).join('\n')).then(()=>A.toast('Copied. Paste it into WhatsApp.'),()=>A.toast('Copying was blocked by the browser.'))}
   else if(a==='buse'){const uB=window._bqU||(window._bqU=A.mark());const m=bq.shift();if(m){const tx=A.S.tx.find(z=>z.id===m.x),e=billsTrip().exp.find(z=>z.id===m.e);
       if(tx&&e){if(x==='share'){if(tx.cat!=='moved'){tx.pcat=tx.cat;tx.cat='moved'}tx.bill=e.id;e.txId=tx.id;e.use=null;syncBill(billsTrip(),e)}
@@ -468,7 +468,7 @@ document.addEventListener('click',e=>{
     if(!sp.length){if(hm()&&(ed.heads||1)>=2)sp.push('me');else return A.toast('Choose at least one person to split between.')}
     const HM=hm()&&(ed.heads||1)>=2;
     if(t.bills&&!ed.id&&sp.length===1&&sp[0]==='me'&&!HM&&!ed.soloOk){ed.soloOk=true;return A.toast('Only you are on this bill, so nobody will owe you. Tap + for each person, or tap Add bill again if that is right.')}
-    let mine=null;if(HM&&ed.shares){keepShares();mine=num(ed.shares.me);if(mine>amt+0.011)return A.toast('Your share is more than the '+fx(amt,cur)+' total.');mine=Math.min(mine,amt);ed.shares=null}
+    let mine=null;if(HM&&ed.shares){keepShares();if(!String(ed.shares.me==null?'':ed.shares.me).trim())return A.toast('Type your share of the bill, or tap Type my share again to split equally.');mine=num(ed.shares.me);if(mine>amt+0.011)return A.toast('Your share is more than the '+fx(amt,cur)+' total.');mine=Math.min(mine,amt);ed.shares=null}
     let shares=null;if(ed.shares){keepShares();shares={};let sum=0;for(const i of sp){shares[i]=num(ed.shares[i]);sum+=shares[i]}
       if(Math.abs(sum-amt)>0.011)return A.toast(sum<amt?'You typed '+RM(sum)+' of '+RM(amt)+'. '+RM(amt-sum)+' left to share out.':'The amounts add up to '+RM(sum)+', more than the '+RM(amt)+' total.')}
     const o={heads:HM?ed.heads:null,mine:HM?mine:null,shares,txId:(ed.myrTx&&!m&&cur!=='MYR')?null:(ed.txId||null),id:ed.id||uid(),date:$('#xDate').value||A.today,desc:$('#xDesc').value.trim().slice(0,80)||TCN[ed.cat],amt,cur,rate:cur==='MYR'?1:rate,myr:m?num(m):null,by:t.bills?'me':$('#xBy').value,split:sp.length===ids(t).length&&!shares&&!t.bills?null:sp,cat:ed.cat};
