@@ -5,7 +5,7 @@ const CUR=['JPY','THB','SGD','IDR','KRW','CNY','HKD','TWD','VND','PHP','USD','EU
 const TC=[['food','Food & drinks'],['transport','Transport'],['stay','Stay'],['shopping','Shopping'],['fun','Tickets & fun'],['other','Other']];
 const TCN=Object.fromEntries(TC);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const num=v=>parseFloat(String(v).trim().replace(/^(\d+),(\d{1,2})$/,'$1.$2').replace(/[^\d.]/g,''))||0;
+const num=v=>parseFloat(String(v).replace(/[^\d.,]/g,'').replace(/^(\d+),(\d{1,2})$|^(0),(\d+)$/,'$1$3.$2$4').replace(/,/g,''))||0;
 const r2=n=>Math.round(n*100)/100;
 let ed=null,openOwes=false;
 
@@ -506,7 +506,7 @@ document.addEventListener('input',e=>{const g=e.target;if(/^x(Amt|Rate|Myr|s_.*)
   else if(g.id==='xDate')moreSum();
   else if(g.dataset.in!==undefined&&rc)rc.items[+g.dataset.in].n=g.value;
   else if(g.dataset.ip!==undefined&&rc){rc.items[+g.dataset.ip].p=num(g.value);isum()}
-  else if(g.id==='iExtra'&&rc){rc.auto=false;rc.extra=num(g.value)*(/^\s*-/.test(g.value)?-1:1);isum()}});
+  else if(g.id==='iExtra'&&rc){rc.auto=false;rc.extra=num(g.value)*(/^\s*(rm)?\s*[-\u2212\u2013]/i.test(g.value)?-1:1);isum()}});
 document.addEventListener('toggle',e=>{if(e.target.id==='owesBox')openOwes=e.target.open},true);
 window.MDT={unlink:id=>{for(const t of allTrips())for(const e of t.exp)if(e.txId===id){e.txId=null;if(e.myrTx){e.myr=null;e.myrTx=false}e.nomatch=(e.nomatch||[]).concat(id)}const x=A.S.tx.find(z=>z.id===id);if(x)showRow(x)},relink,show,checkBills,boot,render,amounts,calc,findPairs,receipt,headSum};
 if(!$('#tabTravel').hidden)show('travel');else if($('#tabBills')&&!$('#tabBills').hidden)show('bills');

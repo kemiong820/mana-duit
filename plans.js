@@ -2,7 +2,7 @@
 (()=>{'use strict';
 const A=window.MDA,$=s=>document.querySelector(s),esc=A.esc,RM=A.RM,rm=A.rm;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const num=v=>parseFloat(String(v).trim().replace(/^(\d+),(\d{1,2})$/,'$1.$2').replace(/[^\d.]/g,''))||0;
+const num=v=>parseFloat(String(v).replace(/[^\d.,]/g,'').replace(/^(\d+),(\d{1,2})$|^(0),(\d+)$/,'$1$3.$2$4').replace(/,/g,''))||0;
 const r2=n=>Math.round(n*100)/100;
 const S=()=>A.S;
 const L=k=>{const s=S();if(!s[k])s[k]=[];return s[k]};

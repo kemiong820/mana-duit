@@ -303,7 +303,7 @@ input.plain{border:1px solid var(--line);background:var(--bg);border-radius:10px
 <div id="tabBills" hidden></div>
 <div id="tabPlans" hidden></div>
 <div class="wrap" style="padding-bottom:110px">
-  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 75</p></div>
+  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 76</p></div>
 </div>
 <div id="setPanel" class="scrim" hidden><div class="sheet">
   <div class="hd"><h2>Settings</h2><button class="x" id="setClose" aria-label="Close">✕</button></div>
@@ -704,7 +704,7 @@ function render0(){
    // paid first for friends or work: the whole payment left the account but only the own share is in the total, while the money paid back arrives in Money in
    const hid=t=>t.cat==='moved'&&(t.bill||t.tripx)&&('pcat' in t)&&!t.auto,shr=t=>t.auto?t.bill:t.trip?t.exp:null,linked=new Set(S.tx.filter(hid).map(t=>t.bill||t.tripx)),
     front=all?0:tx.reduce((s,t)=>{if(t.dir!=='out')return s;if(hid(t)){const k=t.bill||t.tripx;return s+t.amt-S.tx.filter(x=>shr(x)===k&&counted(x)).reduce((q,x)=>q+x.amt,0)}
-      return t.claim==='done'&&!EXCL[t.cat]&&!(shr(t)&&linked.has(shr(t)))?s+t.amt:s},0)+(all?0:((S.trips||[]).find(t=>t.bills)||{exp:[]}).exp.reduce((s,e)=>{if(e.txId||e.use==='full'||linked.has(e.id)||!rangeMonths().includes(String(e.date).slice(0,7)))return s;const v=e.myr!=null?e.myr:e.cur==='MYR'?+e.amt:e.amt*(e.rate||0),sh=S.tx.filter(x=>x.auto&&x.bill===e.id).reduce((q,x)=>q+x.amt,0);return s+Math.max(0,v-sh)},0)),lo=Math.round((inc-total-Math.max(0,front))*100)/100;
+      return t.claim==='done'&&!EXCL[t.cat]&&!(shr(t)&&linked.has(shr(t)))?s+t.amt:s},0)+(all?0:((S.trips||[]).find(t=>t.bills)||{exp:[]}).exp.reduce((s,e)=>{if(e.txId||e.use==='full'||linked.has(e.id)||!rangeMonths().includes(String(e.date).slice(0,7)))return s;const v=e.myr!=null?e.myr:e.cur==='MYR'?+e.amt:e.amt*(e.rate||0),sh=S.tx.filter(x=>shr(x)===e.id&&!EXCL[x.cat]).reduce((q,x)=>q+x.amt,0);return s+Math.max(0,v-sh)},0)+(S.trips||[]).filter(t=>!t.bills&&!t.sample&&t.pushed).reduce((s,t)=>s+t.exp.reduce((q,e)=>{if(e.by!=='me'||e.txId||linked.has(e.id)||/\bcash\b|tunai/i.test(e.desc||'')||!rangeMonths().includes(String(e.date).slice(0,7)))return q;const v=e.myr!=null?e.myr:e.cur==='MYR'?+e.amt:e.amt*(e.rate||0),sh=S.tx.filter(x=>x.trip===t.id&&x.exp===e.id&&!EXCL[x.cat]).reduce((z,x)=>z+x.amt,0);return q+Math.max(0,v-sh)},0),0)),lo=Math.round((inc-total-Math.max(0,front))*100)/100;
    io.innerHTML=inc>0?'<div class="io"><div><span>Money in</span><b>'+RM(inc)+'</b></div><div><span>Money out</span><b>'+RM(total)+'</b></div><div class="'+(lo>=0?'lo':'sh')+'"><span>'+(lo>=0?'Left over':'Short by')+'</span><b>'+RM(Math.abs(lo))+'</b></div></div>'+(front>0.004?'<p class="small" style="margin:6px 0 0;color:var(--hero-muted)">'+(lo>=0?'Left over':'Short by')+' is after taking off '+RM(front)+' you paid first for friends or work. When they pay you back, it shows in Money in.</p>':''):'';}
   // sources
   let bySrc=group(sp,t=>t.src);
@@ -1039,11 +1039,17 @@ function iconsSheet(){open(hd('Category pictures')+'<p class="muted" style="marg
 function csv(){const q=s=>'"'+String(s).replace(/^([=+\-@])/,"'$1").replace(/"/g,'""')+'"';return'Date\tDescription\tAmount\tDirection\tCategory\tSource\n'+S.tx.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[t.date,q(t.desc),t.amt.toFixed(2),t.dir,q(CN[t.cat]||t.cat),q(t.src)].join('\t')).join('\n')}
 
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.closest('#sheet,#setPanel'))return;const a=b.dataset.act||b.dataset.t||b.dataset.p||'';
-  if(!(b.classList.contains('primary')||/^(save|iuse|manual$)/.test(a)))return;if(/^(close|icons|bioOn|bioOff|pwSave|restore)/.test(a))return;
-  for(const el of b.closest('#sheet,#setPanel').querySelectorAll('input[inputmode=decimal],input[inputmode=numeric]')){if(el.type==='password'||el.offsetParent===null)continue;const v=el.value.trim().replace(/^rm\s*/i,'');if(!v)continue;
-    const neg=el.id==='iExtra'?v.replace(/^-/,''):v;let m='';
+  // these buttons also store what is in an amount box: categories, claim, direction and rename on the edit sheet, By item and Add a name on a bill
+  if(!(b.classList.contains('primary')||b.dataset.setcat||b.dataset.ren!==undefined||/^(save|iuse|manual$|claim$|flipDir$|newcat$|items$|xaddp$)/.test(a)))return;if(/^(close|icons|bioOn|bioOff|pwSave|restore|import$|pick$)/.test(a))return;
+  for(const el of b.closest('#sheet,#setPanel').querySelectorAll('input[inputmode=decimal],input[inputmode=numeric]')){if(el.type==='password'||el.offsetParent===null)continue;const v=el.value.trim().replace(/^rm\s*/i,'');
+    const neg=el.id==='iExtra'?v.replace(/^[-\u2212\u2013]\s*/,''):v,q=neg.replace(/\s/g,'');let m='';
     if(/[a-z%]/i.test(neg))m='Use numbers only in the amount, for example 5000 and not 5k or 6%.';else if(/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(neg))m='Type the amount like 1234.50, with a dot before the sen.';else if(/[^\d.,\s]/.test(neg))m='Use numbers only in the amount. A minus or plus sign does not work here.';
-    if(m){e.stopImmediatePropagation();e.preventDefault();el.focus();toast(m);return}}},true);
+    else if((q.match(/\./g)||[]).length>1)m='Type the amount without dots between the thousands, for example 1500000.';
+    else if(/^(xAmt|pAmt)$/.test(el.id)&&/^(IDR|VND|JPY|KRW)$/.test(($('#xCur')||{}).value||'')&&/^\d{1,3}\.\d{3}$/.test(q))m='In '+$('#xCur').value+', type '+q.replace('.','')+' without the dot. A dot is read as a decimal point.';
+    else if(q&&!/^\d*[.,]\d{0,2}$|^\d*\.?\d*$|^0,\d+$|^\d+(,\d{3})+(\.\d*)?$|^\d{1,3}(,\d{2,3})*,\d{3}(\.\d*)?$/.test(q))m='The app cannot tell which amount that is. Type it like 1234.50.';
+    if(m){e.stopImmediatePropagation();e.preventDefault();const dt=el.closest('details:not([open])');if(dt)dt.open=true;el.focus();toast(m);return}
+    // the screens read plain numbers: 12,50 and RM 12,50 become 12.50
+    const nv=(neg!==v&&q?'-':'')+(/^(\d*,\d{0,2}|0,\d+)$/.test(q)?q.replace(',','.'):q.replace(/,/g,''));if(nv!==el.value){el.value=nv;el.dispatchEvent(new Event('input',{bubbles:true}))}}},true);
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b){if(e.target.id==='scrim'){if(sticky);else if((dirty||pending.length)&&$('#sheet .x'))toast('Still here. Tap ✕ only if you want to throw this away.');else close()}else if(e.target.id==='setPanel')e.target.hidden=true;return}
   const a=b.dataset.act;
@@ -1144,7 +1150,7 @@ document.addEventListener('click',e=>{
   else if(a==='upload')uploadSheet();
   else if(a==='close'){if(b.classList.contains('x')&&dirty&&!closeArm){closeArm=true;return toast('Tap ✕ again to throw away what you typed.')}close()}
   else if(a==='pick')$('#file').click();
-  else if(a==='import'){{const bad=pending.findIndex(p=>p.rows&&p.rows.length&&!(p.src||'').trim());if(bad>=0){const el=document.querySelector('[data-srcname="'+bad+'"]');if(el){el.focus();el.scrollIntoView({block:'center'})}return toast('Say which card or wallet this is from.')}}{const q=pending.find(p=>{if(!p.rows||!p.rows.length||p.askedSame)return false;const sm=sameSrc(p.rows);if(sm&&sameSrc.loose&&canonSrc(p.src)!==sm){p.askedSame=1;p.note='Some of these payments are already in the app under “'+sm+'”. If this is the same account, change the name to “'+sm+'” so they are not counted twice. If it is a different account, tap Add again.';return true}return false});if(q){pendHtml();return toast('Check the name first: some of these are already in the app.')}}let n=0,f=0;lastAdded=[];const allAdded=[];for(const p of pending)if(p.rows&&p.rows.length){if(p.guess&&p.guess!=='My statement'&&p.src){S.srcAlias=S.srcAlias||{};if(p.src!==p.guess)S.srcAlias[p.guess]=p.src;else delete S.srcAlias[p.guess]}{let sm=sameSrc(p.rows);const lz=sameSrc.loose,la=sameSrc.all;if(lz&&p.src&&canonSrc(p.src)!==sm)sm='';const fs=sm||p.src||'My statement';looseAdd=!!(sm&&(lz||la));applyPref(p,fs);if(p.swapped){const o=p.rows.filter(r=>r.sg&&r.dir==='out'),mn=o.filter(r=>r.sg==='-').length;if(o.length){S.flip=S.flip||{};S.flip[fs.toLowerCase()]=mn>o.length/2?'-':'+'}}n+=addTx(p.rows,fs);looseAdd=false}allAdded.push(...lastAdded);f++}lastAdded=allAdded;
+  else if(a==='import'){{const lk=pending.filter(p=>p.locked).length,sg=pending.length+':'+lk;if(lk&&window._lkW!==sg){window._lkW=sg;return toast(lk+(lk>1?' files are':' file is')+' still locked and will not be added. Type the password above, or tap Add again to leave '+(lk>1?'them':'it')+' out.')}window._lkW=null}{const bad=pending.findIndex(p=>p.rows&&p.rows.length&&!(p.src||'').trim());if(bad>=0){const el=document.querySelector('[data-srcname="'+bad+'"]');if(el){el.focus();el.scrollIntoView({block:'center'})}return toast('Say which card or wallet this is from.')}}{const q=pending.find(p=>{if(!p.rows||!p.rows.length||p.askedSame)return false;const sm=sameSrc(p.rows);if(sm&&sameSrc.loose&&canonSrc(p.src)!==sm){p.askedSame=1;p.note='Some of these payments are already in the app under “'+sm+'”. If this is the same account, change the name to “'+sm+'” so they are not counted twice. If it is a different account, tap Add again.';return true}return false});if(q){pendHtml();return toast('Check the name first: some of these are already in the app.')}}let n=0,f=0;lastAdded=[];const allAdded=[];for(const p of pending)if(p.rows&&p.rows.length){if(p.guess&&p.guess!=='My statement'&&p.src){S.srcAlias=S.srcAlias||{};if(p.src!==p.guess)S.srcAlias[p.guess]=p.src;else delete S.srcAlias[p.guess]}{let sm=sameSrc(p.rows);const lz=sameSrc.loose,la=sameSrc.all;if(lz&&p.src&&canonSrc(p.src)!==sm)sm='';const fs=sm||p.src||'My statement';looseAdd=!!(sm&&(lz||la));applyPref(p,fs);if(p.swapped){const o=p.rows.filter(r=>r.sg&&r.dir==='out'),mn=o.filter(r=>r.sg==='-').length;if(o.length){S.flip=S.flip||{};S.flip[fs.toLowerCase()]=mn>o.length/2?'-':'+'}}n+=addTx(p.rows,fs);looseAdd=false}allAdded.push(...lastAdded);f++}lastAdded=allAdded;
     let tot=0;for(const p of pending)if(p.rows)tot+=p.rows.length;save();close();showAdded();render();{const d=bkDays();let nag=0;try{nag=+localStorage.getItem('manaduit.nag')||0}catch(e){}const stale=n&&(d===null||d>14)&&Date.now()-nag>6048e5;if(stale)try{localStorage.setItem('manaduit.nag',Date.now())}catch(e){}toast(addedMsg(n,tot-n)+(stale?'. No recent backup.':''),stale?()=>document.querySelector('#setPanel [data-act=backup]').click():null,'Back up now')}setTimeout(cashAsk,250);if(window.MDT)setTimeout(window.MDT.checkBills,600);scrollTo({top:0,behavior:'smooth'})}
   else if(a==='paste'){const miss=[],rows=MD.parseLines($('#pasteTxt').value.split(/\r?\n/),{today,loose:true,miss}),missMsg=miss.length?'. Could not read '+miss.length+(miss.length===1?' line':' lines')+': “'+miss[0].slice(0,40)+'”':'';
     if(!rows.length)return toast('Each line needs a date and an amount, like 24/12 KFC 24.50');void missMsg;
@@ -1240,7 +1246,7 @@ function start(hot){
     $('#lockForm').addEventListener('submit',e=>{e.preventDefault();tryIt($('#lockPw').value)});
     return}
   load(hot);boot2();afterStart()}
-const VER=75;
+const VER=76;
 function checkUpd(){fetch('version.json?_='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j&&j.v>VER){$('#updBar').hidden=false;$('#updBtn').onclick=()=>location.replace(location.pathname+'?v='+j.v)}}).catch(()=>{})}
 checkUpd();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 document.querySelectorAll('details[data-fold]').forEach(d=>{try{d.open=localStorage.getItem('manaduit.fold.'+d.dataset.fold)==='1'}catch(e){}d.addEventListener('toggle',()=>{try{localStorage.setItem('manaduit.fold.'+d.dataset.fold,d.open?'1':'0')}catch(e){}})});
@@ -1262,7 +1268,7 @@ if(H&&H.ready)H.ready(start);else start(H&&H.data||{});
 })();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
-<script src="travel.js?v=75"></script>
-<script src="plans.js?v=75"></script>
+<script src="travel.js?v=76"></script>
+<script src="plans.js?v=76"></script>
 </body>
 </html>
