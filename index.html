@@ -88,7 +88,7 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
 <p id="lockHint" class="small" style="margin:0;color:var(--hero-muted)"></p><button class="linkbtn" id="useKb" type="button" style="align-self:center">Password has letters? Use keyboard</button><button class="linkbtn" id="forgot" type="button" style="align-self:center" hidden>Forgot passcode?</button><div id="forgotBox" hidden style="text-align:left;display:flex;flex-direction:column;gap:8px"><p class="small" style="margin:0">There is no reset. You can erase the data on this phone and then load a backup you saved earlier. A locked backup still needs the passcode it was saved with.</p><button class="btn" id="eraseBtn" type="button" style="color:#B23A22">Erase my Mana Duit data</button></div>
 <form id="lockForm" hidden><input id="lockPw" type="password" autocomplete="current-password" aria-label="Password"><button class="btn primary" type="submit">Unlock</button></form></div></div>
 <div id="updBar" hidden><span>A new version is ready.</span><button id="updBtn">Refresh</button></div>
-<div class="topbar"><div class="bar-in"><div style="display:flex;align-items:center;gap:10px"><div class="mark">Mana Duit<i>?</i></div><button class="gear" data-act="settings" aria-label="Settings">⚙</button></div><div class="tabs" role="tablist"><button role="tab" data-tab="spend" aria-selected="true">Spending</button><button role="tab" data-tab="bills" aria-selected="false">Bills</button><button role="tab" data-tab="travel" aria-selected="false">Travel</button></div></div></div>
+<div class="topbar"><div class="bar-in"><div style="display:flex;align-items:center;gap:10px"><div class="mark">Mana Duit<i>?</i></div><button class="gear" data-act="settings" aria-label="Settings">⚙</button><button class="gear eye" id="eyeBtn" data-act="eye" aria-pressed="false" aria-label="Hide amounts"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="sl" d="M4 4l16 16"/></svg></button></div><div class="tabs" role="tablist"><button role="tab" data-tab="spend" aria-selected="true">Spending</button><button role="tab" data-tab="bills" aria-selected="false">Bills</button><button role="tab" data-tab="travel" aria-selected="false">Travel</button></div></div></div>
 <div id="safariNote" hidden style="background:var(--pop);color:#13231F;padding:10px 16px;font-weight:600;font-size:14px">You are in Safari. Data saved here does not appear in the Home Screen app. Tap Share, then Add to Home Screen, and use that icon. To bring data across, use Download backup here and Load backup there.</div>
 <div id="tabSpend">
 <header class="hero">
@@ -250,6 +250,7 @@ h2{font:700 17px/1.2 var(--display);margin:0;text-wrap:balance}
 div.crow{padding:8px 0}
 .bill{border-bottom:2px solid var(--line);padding:6px 0 12px}.bill:last-child{border-bottom:0}.bill .orow{padding:6px 0;border-bottom:0}
 input.plain{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:44px;min-width:0;width:100%}
+.stepper{display:flex;align-items:center;gap:14px;margin-top:6px}.stepper .btn{width:52px;min-height:48px;padding:0;font-size:24px;line-height:1}.stepper b{min-width:44px;text-align:center;font-size:26px;font-variant-numeric:tabular-nums}.stepper.sm{gap:8px;margin:0}.stepper.sm .btn{width:42px;min-height:40px;font-size:20px}.stepper.sm b{min-width:28px;font-size:18px}.hrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.hrow .chip{margin-left:auto}
 .irow{border-bottom:1px solid var(--line);padding:8px 0;display:flex;flex-direction:column;gap:8px}
 .irow input{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;min-height:42px;width:100%;min-width:0}
 .scanres{border:1px solid var(--accent);border-radius:12px;padding:12px;margin-top:8px;display:flex;flex-direction:column;gap:2px}
@@ -265,6 +266,7 @@ input.plain{border:1px solid var(--line);background:var(--bg);border-radius:10px
 .fold[open]>summary{margin-bottom:6px}.crow .tr,.crow .tr span{display:block}
 #tabTravel .banner{margin-bottom:14px}
 .setgrp{display:flex;flex-direction:column;gap:8px}.setgrp h3{margin:6px 0 0;font:700 13px var(--body);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}.setgrp .btn{text-align:left}
+.gear.eye{display:inline-flex;align-items:center;justify-content:center}.gear.eye .sl{display:none}.gear.eye.off .sl{display:inline}.gear.eye.off{background:#ffffff1f}
 .gear{border:1px solid #ffffff2e;background:transparent;color:var(--hero-ink);border-radius:9px;width:40px;height:40px;font-size:18px}
 #updBar{position:sticky;top:0;z-index:40;background:var(--pop);color:#13231F;padding:10px 16px;font-weight:700;display:flex;gap:12px;align-items:center;justify-content:space-between}#updBar[hidden]{display:none}#updBar button{border:0;background:#13231F;color:#fff;border-radius:9px;padding:8px 14px;font-weight:700}
 .toast .undo{margin-left:12px;border:0;background:var(--pop);color:#13231F;border-radius:8px;padding:6px 12px;font-weight:700}
@@ -289,7 +291,7 @@ input.plain{border:1px solid var(--line);background:var(--bg);border-radius:10px
 <div id="tabTravel" hidden></div>
 <div id="tabBills" hidden></div>
 <div class="wrap" style="padding-bottom:110px">
-  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 69</p></div>
+  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 70</p></div>
 </div>
 <div id="setPanel" class="scrim" hidden><div class="sheet">
   <div class="hd"><h2>Settings</h2><button class="x" id="setClose" aria-label="Close">✕</button></div>
@@ -583,7 +585,8 @@ const BASE=[['food','Food & drinks'],['groceries','Groceries'],['transport','Tra
 let CATS=[...BASE,...TAIL],CN=Object.fromEntries(CATS),newCatFor=null;const EXCL={moved:1,in:1};
 function syncCats(){CATS=[...BASE,...(S.cats||[]),...TAIL];CN=Object.fromEntries(CATS)}
 const KEY='manaduit.v1',MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
-const rm=n=>n.toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+let MASK=false;const hideOn=()=>{try{return localStorage.getItem('manaduit.hide')==='1'}catch(e){return false}};
+const rm=n=>MASK?'•••':n.toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
 const RM=n=>'RM '+rm(n);
 const nowDay=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},today=nowDay();
 let S={tx:[],rules:{},budget:null,sample:true,seq:1};
@@ -647,7 +650,8 @@ const mk33=d=>{const raw=d.toLowerCase().replace(/\(.*?\)/g,' ').replace(/[^a-z&
 const nkey=d=>'='+String(d).toLowerCase().split(/[^\p{L}\p{N}']+/u).filter(w=>w&&!/\d/.test(w)).join(' '),mkey=d=>MD.merchant(d)||d.toLowerCase(),mkeyOld=d=>d.toLowerCase().replace(/\(.*?\)/g,' ').replace(/[^a-z&' ]+/g,' ').replace(/\b(sdn|bhd|my|mys|kuala lumpur|petaling jaya|shah alam|selangor|johor|penang|malaysia)\b/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,3).join(' ');
 function group(arr,keyFn){const m=new Map();for(const t of arr){const k=keyFn(t);m.set(k,(m.get(k)||0)+sv(t))}return[...m.entries()].sort((a,b)=>b[1]-a[1])}
 
-function render(){
+function render(){MASK=hideOn();try{render0()}finally{MASK=false}const eb=$('#eyeBtn');if(eb){const h=hideOn();eb.setAttribute('aria-pressed',h);eb.setAttribute('aria-label',h?'Show amounts':'Hide amounts');eb.classList.toggle('off',h)}}
+function render0(){
   if(!S.tx.length){S.sample=true;S.tx=sample()}
   if(!S.sample)genRec();else if((S.rec||[]).length)genRec();
   syncCats();backupLine();const ms=months();
@@ -729,7 +733,8 @@ function render(){
   $('#fSrc').innerHTML='<option value="">All cards and wallets</option>'+srcs.map(n=>'<option'+(view.src===n?' selected':'')+'>'+esc(n)+'</option>').join('');
   list(tx);
 }
-function insights(sp,byCat,total,all,ms,i){
+function insights(sp,byCat,total,all,ms,i){const m0=MASK;MASK=hideOn();try{return insights0(sp,byCat,total,all,ms,i)}finally{MASK=m0}}
+function insights0(sp,byCat,total,all,ms,i){
   const out=[];
   if(byCat.length&&total>0&&byCat[0][1]>0&&byCat[0][1]<=total)out.push('<b>'+esc(CN[byCat[0][0]]||'Other')+'</b> is your biggest category at '+RM(byCat[0][1])+', '+Math.round(byCat[0][1]/total*100)+'% of everything.');
   const small=sp.filter(t=>t.amt<15);
@@ -747,7 +752,8 @@ function insights(sp,byCat,total,all,ms,i){
   $('#insList').innerHTML=out.length?out.map(s=>'<li>'+s+'</li>').join(''):'<li class="muted">Add a statement to see what stands out.</li>';
 }
 const fmtDay=d=>{const x=new Date(d+'T00:00:00');return['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getDay()]+' '+x.getDate()+' '+MN[x.getMonth()].slice(0,3)};
-function chart(sp,all){
+function chart(sp,all){const m0=MASK;MASK=hideOn();try{return chart0(sp,all)}finally{MASK=m0}}
+function chart0(sp,all){
   let bars=[];
   if(all){bars=rangeMonths().map(m=>({k:m,l:MN[+m.slice(5)-1].slice(0,3)+(rangeMonths()[0].slice(0,4)!==rangeMonths().slice(-1)[0].slice(0,4)?' '+m.slice(2,4):''),full:mLabel(m),v:0}));for(const t of sp){const b=bars.find(b=>b.k===t.date.slice(0,7));if(b)b.v+=sv(t)}for(const b of bars)b.v=Math.max(0,b.v)}
   else{const[y,m]=view.month.split('-').map(Number),dim=new Date(y,m,0).getDate();
@@ -769,7 +775,8 @@ function chart(sp,all){
   $('#chartCap').textContent=s?s.full+' · '+RM(s.v):(pk&&pk.v>0?'Highest: '+pk.full+' · '+RM(pk.v)+'. Tap a bar for any '+(all?'month':'day')+'.':'');
   $('#chart').onclick=$('#chart').onmousemove=e=>{const k=e.target.dataset&&e.target.dataset.k;if(k&&k!==view.sel){view.sel=k;chart(sp,all)}};
 }
-function list(tx){
+function list(tx){const m0=MASK;MASK=hideOn();try{return list0(tx)}finally{MASK=m0}}
+function list0(tx){
   const q=view.q.toLowerCase();
   let rows=tx.filter(t=>(!view.cat||t.cat===view.cat)&&(!view.src||t.src===view.src)&&(!q||((t.desc+' '+(t.orig||'')+' '+(t.note||'')+' '+t.amt.toFixed(2)).toLowerCase().includes(q)||(/[^a-z0-9]/.test(q.trim())&&q.replace(/[^a-z0-9]/g,'').length>=3&&(t.desc+' '+(t.orig||'')+' '+(t.note||'')).toLowerCase().replace(/[^a-z0-9]/g,'').includes(q.replace(/[^a-z0-9]/g,'')))||(!/[^a-z0-9]/.test(q.trim())&&q.trim().length>=5&&(w=>w.some((_,i)=>w.slice(i).join('').replace(/[^a-z0-9]/g,'').startsWith(q.trim())))((t.desc+' '+(t.orig||'')+' '+(t.note||'')).toLowerCase().split(/\s+/)))||(/^(rm)?[\s\d.,]+$/.test(q)&&q.replace(/[rm\s,]/g,'').length>0&&t.amt.toFixed(2).includes(q.replace(/[rm\s,]/g,'')))))&&(!view.key||mkey(t.desc)===view.key));
   const so=view.sort||'new',byAmt=so==='big'||so==='small';{const fs=$('#fSort');if(fs&&fs.value!==so)fs.value=so}
@@ -1051,6 +1058,7 @@ document.addEventListener('click',e=>{
     open(hd('Remove a statement')+'<p class="muted" style="margin:0">Removes everything from one card or wallet, for example after a statement was read wrongly. You can upload it again afterwards.</p>'+(S.sample||!m.size?'<p class="empty">Nothing uploaded yet.</p>':[...m.entries()].map(([n,c])=>'<div class="mrow" style="grid-template-columns:minmax(0,1fr) auto"><span class="nm">'+esc(n)+'<span class="ct small muted">'+c+(c===1?' transaction':' transactions')+'</span></span><button class="btn" data-act="rmSrc" data-x="'+esc(n)+'" style="color:var(--warn)">Remove</button></div>').join('')))}
   else if(a==='rmSrc'){const u=mark(),n=b.dataset.x,c=S.tx.filter(x=>x.src===n).length;for(const x of S.tx)if(x.src===n&&x.rec){S.recSkip=S.recSkip||{};S.recSkip[x.rec]=1}S.tx=S.tx.filter(x=>x.src!==n);pairMoves();pairedN=[];
     if(!S.tx.length){S.sample=true;S.tx=sample()}relink();save();close();view.month=null;view.src='';render();if(window.MDT)setTimeout(window.MDT.checkBills,700);toast(c+(c===1?' transaction':' transactions')+' removed',u)}
+  else if(a==='eye'){const h=!hideOn();try{localStorage.setItem('manaduit.hide',h?'1':'0')}catch(e){}render();if(window.MDT&&MDT.render)MDT.render();toast(h?'Amounts hidden on the main screens. Tap the eye to show them.':'Amounts shown.');return}
   else if(a==='settings'){$('#setPanel').hidden=false;return}
   else if(a==='bkOpen'){const d=pendBk,pw=$('#bkPw').value;if(!d||!pw)return;
     (async()=>{try{const salt=ub(d.s),k=await mkKey(pw,salt),pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(d.iv)},k,ub(d.ct));const o=JSON.parse(new TextDecoder().decode(pt));
@@ -1156,7 +1164,7 @@ function setTab(t){try{localStorage.setItem('manaduit.tab',t)}catch(e){}$('#tabS
   const f=$('#fab');if(t==='spend'){delete f.dataset.t;f.dataset.act='upload';f.textContent='＋ Add spending';render()}
   else{delete f.dataset.act;f.dataset.t='addexp';f.textContent=t==='bills'?'＋ Add a bill':'＋ Add expense';if(window.MDT)window.MDT.show(t)}}
 document.addEventListener('click',e=>{const b=e.target.closest('.tabs button');if(b)setTab(b.dataset.tab)});
-window.MDA={assign,get pend(){return pending},clean:()=>{dirty=false;closeArm=false},mark,ready:false,setTab:t=>setTab(t),ocr:ocrText,get S(){return S},render:()=>render(),save,open,close,toast:(m,u,l)=>toast(m,u,l),esc,RM,rm,today,hd,loadScript,MN};
+window.MDA={assign,get pend(){return pending},clean:()=>{dirty=false;closeArm=false},mark,ready:false,setTab:t=>setTab(t),ocr:ocrText,get S(){return S},render:()=>render(),save,open,close,toast:(m,u,l)=>toast(m,u,l),esc,RM,rm,today,hd,loadScript,MN,masked:fn=>{MASK=hideOn();try{return fn()}finally{MASK=false}},get mask(){return MASK}};
 function boot2(){if(!S.mig34){S.mig34=1;let ch=0;for(const t of S.tx||[])if(t.dir==='out'&&t.cat==='other'&&!t.auto&&!t.trip&&MD.categorise(t.orig||t.desc,'out',t.src)==='cash'){t.cat='cash';ch++}if(ch)save()}if(S.gh){delete S.gh;save()}genRec();render();backupLine();pwLabel();let t='spend';try{t=localStorage.getItem('manaduit.tab')||'spend'}catch(e){}setTab(t);window.MDA.ready=true;if(window.MDT&&window.MDT.boot)window.MDT.boot()}
 function start(hot){
   if(canLock&&hasLock()&&keepOn()&&!start.tried){start.tried=true;
@@ -1177,7 +1185,7 @@ function start(hot){
     $('#lockForm').addEventListener('submit',e=>{e.preventDefault();tryIt($('#lockPw').value)});
     return}
   load(hot);boot2();afterStart()}
-const VER=69;
+const VER=70;
 function checkUpd(){fetch('version.json?_='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j&&j.v>VER){$('#updBar').hidden=false;$('#updBtn').onclick=()=>location.replace(location.pathname+'?v='+j.v)}}).catch(()=>{})}
 checkUpd();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 document.querySelectorAll('details[data-fold]').forEach(d=>{try{d.open=localStorage.getItem('manaduit.fold.'+d.dataset.fold)==='1'}catch(e){}d.addEventListener('toggle',()=>{try{localStorage.setItem('manaduit.fold.'+d.dataset.fold,d.open?'1':'0')}catch(e){}})});
@@ -1199,6 +1207,6 @@ if(H&&H.ready)H.ready(start);else start(H&&H.data||{});
 })();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
-<script src="travel.js?v=69"></script>
+<script src="travel.js?v=70"></script>
 </body>
 </html>
