@@ -92,8 +92,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b
   if(a==='saveinst'){const name=$('#nName').value.trim().slice(0,40),monthly=r2(num($('#nMonthly').value)),months=Math.floor(num($('#nMonths').value)),k=Math.floor(num($('#nPaid').value)),pd=$('#nDay').value.trim()?Math.floor(num($('#nDay').value)):1;
     if(!name)return A.toast('Type what the instalment is for.');if(!(monthly>0))return A.toast('Type the amount you pay each month.');if(!(months>=1&&months<=600))return A.toast('Type how many months, from 1 to 600.');
     if(k>months)return A.toast('Payments made cannot be more than '+months+'.');if(!(pd>=1&&pd<=31))return A.toast('Day of the month must be from 1 to 31.');
-    const tm=dnum(A.today),last=+A.today.slice(8)>=Math.min(pd,dim())?tm:tm-1,f=k>=1?last-(k-1):last+1,first=Math.floor(f/12)+'-'+String(f%12+1).padStart(2,'0');
-    const is=L('inst'),i=is.find(z=>z.id===ed.id);if(i)Object.assign(i,{name,monthly,months,first,pday:pd});else is.push({id:uid(),name,monthly,months,first,pday:pd});return done(i?'Instalment updated':'Instalment added')}
+    const tm=dnum(A.today),last=+A.today.slice(8)>=Math.min(pd,dim())?tm:tm-1,f=k>=1?last-(k-1):last+1;
+    const is=L('inst'),i=is.find(z=>z.id===ed.id),same=i&&i.months===months&&i.pday===pd&&instState(i).paid===k,first=same?i.first:Math.floor(f/12)+'-'+String(f%12+1).padStart(2,'0');if(i)Object.assign(i,{name,monthly,months,first,pday:pd});else is.push({id:uid(),name,monthly,months,first,pday:pd});return done(i?'Instalment updated':'Instalment added')}
   if(a==='delinst'){const u=A.mark();S().inst=L('inst').filter(z=>z.id!==ed.id);return done('Instalment deleted',u)}
   if(a==='saveiou'){const name=$('#oName').value.trim().slice(0,40),amt=r2(num($('#oAmt').value)),date=$('#oDate').value||A.today,note=$('#oNote').value.trim().slice(0,60);
     if(!name)return A.toast('Type the name.');if(!(amt>0))return A.toast('Type the amount.');
