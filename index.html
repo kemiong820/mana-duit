@@ -277,6 +277,7 @@ input.plain{border:1px solid var(--line);background:var(--bg);border-radius:10px
         <input id="q" type="search" placeholder="Search" aria-label="Search transactions">
         <select id="fCat" aria-label="Filter by category"></select>
         <select id="fSrc" aria-label="Filter by source"></select>
+        <select id="fSort" aria-label="Sort the list"><option value="new">Newest first</option><option value="big">Biggest spending first</option><option value="small">Smallest spending first</option><option value="old">Oldest first</option></select>
       </div>
       <div id="txList"></div>
       <button class="btn ghost" id="moreBtn" hidden style="margin-top:12px;width:100%">Show more</button>
@@ -288,7 +289,7 @@ input.plain{border:1px solid var(--line);background:var(--bg);border-radius:10px
 <div id="tabTravel" hidden></div>
 <div id="tabBills" hidden></div>
 <div class="wrap" style="padding-bottom:110px">
-  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 68</p></div>
+  <div class="foot"><button class="btn" data-act="settings">⚙ Settings and backup</button><p class="small" id="bkLine" style="flex:1 1 100%;margin:6px 0 0"></p><p class="small muted" id="verLine" style="flex:1 1 100%">Version 69</p></div>
 </div>
 <div id="setPanel" class="scrim" hidden><div class="sheet">
   <div class="hd"><h2>Settings</h2><button class="x" id="setClose" aria-label="Close">✕</button></div>
@@ -771,12 +772,14 @@ function chart(sp,all){
 function list(tx){
   const q=view.q.toLowerCase();
   let rows=tx.filter(t=>(!view.cat||t.cat===view.cat)&&(!view.src||t.src===view.src)&&(!q||((t.desc+' '+(t.orig||'')+' '+(t.note||'')+' '+t.amt.toFixed(2)).toLowerCase().includes(q)||(/[^a-z0-9]/.test(q.trim())&&q.replace(/[^a-z0-9]/g,'').length>=3&&(t.desc+' '+(t.orig||'')+' '+(t.note||'')).toLowerCase().replace(/[^a-z0-9]/g,'').includes(q.replace(/[^a-z0-9]/g,'')))||(!/[^a-z0-9]/.test(q.trim())&&q.trim().length>=5&&(w=>w.some((_,i)=>w.slice(i).join('').replace(/[^a-z0-9]/g,'').startsWith(q.trim())))((t.desc+' '+(t.orig||'')+' '+(t.note||'')).toLowerCase().split(/\s+/)))||(/^(rm)?[\s\d.,]+$/.test(q)&&q.replace(/[rm\s,]/g,'').length>0&&t.amt.toFixed(2).includes(q.replace(/[rm\s,]/g,'')))))&&(!view.key||mkey(t.desc)===view.key));
-  rows.sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  const so=view.sort||'new',byAmt=so==='big'||so==='small';{const fs=$('#fSort');if(fs&&fs.value!==so)fs.value=so}
+  if(byAmt)rows=rows.filter(t=>t.dir==='out');
+  rows.sort(so==='big'?(a,b)=>b.amt-a.amt||b.date.localeCompare(a.date):so==='small'?(a,b)=>a.amt-b.amt||b.date.localeCompare(a.date):so==='old'?(a,b)=>a.date.localeCompare(b.date)||a.id-b.id:(a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
   const shown=rows.slice(0,view.limit);let h='',last='';
   for(const t of shown){
-    if(t.date!==last){last=t.date;h+='<div class="dayhd"><span>'+fmtDay(t.date)+'</span><span>'+RM(sum(rows.filter(r=>r.date===t.date&&counted(r))))+'</span></div>'}
+    if(!byAmt&&t.date!==last){last=t.date;h+='<div class="dayhd"><span>'+fmtDay(t.date)+'</span><span>'+RM(sum(rows.filter(r=>r.date===t.date&&counted(r))))+'</span></div>'}
     const off=!counted(t);
-    h+='<button class="trow" data-id="'+t.id+'"><span class="nm">'+esc(t.desc)+'</span><span class="am'+(t.dir==='in'?' in':off?' off':'')+'">'+(t.dir==='in'?'+ ':'')+RM(t.amt)+'</span><span class="mt">'+esc(t.src)+' · '+(t.cat==='moved'&&(t.bill||t.tripx||t.payx)&&('pcat' in t)?(t.bill?'Counted as your share in Bills':t.payx?'Paying a friend back, already in your trip share':'Counted as your share of a trip'):esc(CN[t.cat]||t.cat)+(off&&t.dir==='out'?' · not counted':t.dir==='in'&&!off?' · refund, taken off':''))+'</span></button>';
+    h+='<button class="trow" data-id="'+t.id+'"><span class="nm">'+esc(t.desc)+'</span><span class="am'+(t.dir==='in'?' in':off?' off':'')+'">'+(t.dir==='in'?'+ ':'')+RM(t.amt)+'</span><span class="mt">'+(byAmt?fmtDay(t.date)+' · ':'')+esc(t.src)+' · '+(t.cat==='moved'&&(t.bill||t.tripx||t.payx)&&('pcat' in t)?(t.bill?'Counted as your share in Bills':t.payx?'Paying a friend back, already in your trip share':'Counted as your share of a trip'):esc(CN[t.cat]||t.cat)+(off&&t.dir==='out'?' · not counted':t.dir==='in'&&!off?' · refund, taken off':''))+'</span></button>';
   }
   if(!view.key&&(view.cat||view.src))h='<div class="dayhd" style="align-items:center"><span>'+esc([view.cat?CN[view.cat]||view.cat:'',view.src].filter(Boolean).join(' · '))+': '+RM(sum(rows.filter(counted)))+' in '+rows.length+(rows.length===1?' payment':' payments')+'</span><button class="btn" data-act="clearFilt" style="min-height:36px;padding:4px 12px">Show all</button></div>'+h;
   if(view.key)h='<div class="dayhd" style="align-items:center"><span>Showing '+rows.length+(rows.length===1?' payment':' payments')+' grouped in Needs review</span><button class="btn" data-act="clearKey" style="min-height:36px;padding:4px 12px">Show all</button></div>'+h;
@@ -1106,7 +1109,7 @@ document.addEventListener('input',e=>{const t=e.target;
 document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='period'){view.mode=t.value;view.sel=null;view.limit=40;render()}
   else if(t.dataset.rv!==undefined&&t.value)setRv(t.dataset.rv,t.value);
-  else if(t.id==='fCat'){view.cat=t.value;render()}else if(t.id==='fSrc'){view.src=t.value;render()}
+  else if(t.id==='fSort'){view.sort=t.value;view.limit=40;render()}else if(t.id==='fCat'){view.cat=t.value;render()}else if(t.id==='fSrc'){view.src=t.value;render()}
   else if(t.id==='file'){addFiles(t.files);t.value=''}
   else if(t.id==='histFile'&&t.files[0]){t.files[0].text().then(x=>{let d=null;try{d=JSON.parse(x)}catch(e){}
       if(d&&d.mdEnc){pendBk=d;return open(hd('Locked backup')+'<p class="muted" style="margin:0">This backup is locked. Enter the passcode that was set when it was made.</p><label class="field">Passcode<input type="password" id="bkPw" inputmode="numeric" autocomplete="off"></label><button class="btn primary" data-act="bkOpen">Open backup</button>')}
@@ -1174,7 +1177,7 @@ function start(hot){
     $('#lockForm').addEventListener('submit',e=>{e.preventDefault();tryIt($('#lockPw').value)});
     return}
   load(hot);boot2();afterStart()}
-const VER=68;
+const VER=69;
 function checkUpd(){fetch('version.json?_='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j&&j.v>VER){$('#updBar').hidden=false;$('#updBtn').onclick=()=>location.replace(location.pathname+'?v='+j.v)}}).catch(()=>{})}
 checkUpd();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd()});
 document.querySelectorAll('details[data-fold]').forEach(d=>{try{d.open=localStorage.getItem('manaduit.fold.'+d.dataset.fold)==='1'}catch(e){}d.addEventListener('toggle',()=>{try{localStorage.setItem('manaduit.fold.'+d.dataset.fold,d.open?'1':'0')}catch(e){}})});
@@ -1196,6 +1199,6 @@ if(H&&H.ready)H.ready(start);else start(H&&H.data||{});
 })();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
-<script src="travel.js?v=68"></script>
+<script src="travel.js?v=69"></script>
 </body>
 </html>
